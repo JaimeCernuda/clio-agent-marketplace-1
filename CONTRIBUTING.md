@@ -22,8 +22,7 @@ This marketplace uses the native Agent Plugins 1.0.0 format with CLIO's
   its identity (`id`, `version`, `name`, `role`, `description`) and its plugin
   list, which extends a parent's list so it carries `core`. An agent that drops
   a parent plugin replaces the list with a literal one that names `core`
-  (`plugins = ["core", "spotter"]`), so the layout test can read it without
-  clio-agent.
+  (`plugins = ["core", "spotter"]`).
 
 Put a capability in the plugin that owns it and depend on shared plugins
 (`workspace`, `shell`, `web`, `pdf`, `documents`, `visuals`, `delegation`, the
@@ -33,20 +32,32 @@ exposed by two plugins of one agent is a resolution error.
 
 ## Checks
 
-CI runs the dependency-free policy checks:
+CI (`.github/workflows/ci.yml`) has two jobs. `static` needs no clio-agent:
 
 ```sh
-uv run --no-project python -m unittest discover -s tests
-uv run --no-project python scripts/check_model_pins.py .
-uv run --no-project python scripts/check_skill_literals.py .
+pytest tests/static          # manifests, tools.json, schemas, pins, vendored locks
+python scripts/check_model_pins.py .
+python scripts/check_skill_literals.py .
 ```
 
-and the install resolver plus each plugin's own tests, with clio-agent:
+plus ruff and the end-to-end tests of the plugin MCP server packages
+(`plugins/*/impl`), and `scripts/repin_clio_relay.py --check` when
+`plugins/clio-relay/` changes.
+
+`agent` runs against a real clio-agent:
 
 ```sh
-clio-agent plugin check .
-pytest plugins/*/tests
+pytest tests/agent           # install, MCP servers and A2UI catalogs
+pytest plugins/*/tests       # one end-to-end run per skill script
 ```
+
+`tests/agent` installs this checkout as the default `clio` marketplace and loads
+every plugin and agent. It starts the plugin MCP servers through clio-agent's spawn
+path and requires each one's live tools to equal the plugin's `tools.json`; set
+`CLIO_D2_SERVERS=all` to start the clio-kit ones too. On a mismatch, CI uploads the
+live `tools.json` as the `tools-json` artifact. It also checks each A2UI catalog
+against the Basic and clio-workspace kernels its components implement, and the
+examples in its `instructions.md`.
 
 ### No unjustified model pins
 

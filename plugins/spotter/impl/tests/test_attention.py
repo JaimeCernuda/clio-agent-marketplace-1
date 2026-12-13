@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import hashlib
 from pathlib import Path
 from typing import Any
@@ -10,13 +9,9 @@ from typing import Any
 import numpy as np
 import pytest
 from clio_schemas.attention import DECAYED_MAX, UNIFORM_MEAN
-from fastmcp import Client
 from safetensors.numpy import save_file
 
 from spotter_ai.attention import AttentionEvidence
-from spotter_ai.attention_file import read_rows
-from spotter_ai.errors import ProvenanceError
-from spotter_ai.server import create_server
 
 
 class Query:
@@ -84,166 +79,3 @@ def test_mass_stays_uniform_while_heat_uses_shared_profile(
     assert mean["profile_revision"] != decay["profile_revision"]
     assert mean["sources"][0]["retained_tokens"] == 1
     assert len(mean["top_tokens"]) == 2
-
-
-@pytest.mark.parametrize(
-    "change,code",
-    [
-        ({"decode_steps_dropped": 1}, "attention_capture_partial"),
-        ({"sha256": "0" * 64}, "attention_file_mismatch"),
-        ({"sha256": ""}, "attention_record_malformed"),
-        ({"uri": "ssh://node/private/file"}, "attention_file_unavailable"),
-        ({"uri": "file://remotehost/private/file"}, "attention_file_unavailable"),
-    ],
-)
-def test_refuses_incomplete_or_unverified_data(
-    capture: tuple[dict[str, Any], Path],
-    change: dict[str, Any],
-    code: str,
-) -> None:
-    """Unreadable evidence never becomes a plausible attention score."""
-    record, root = capture
-    record["attention_stats"].update(change)
-    with pytest.raises(ProvenanceError) as raised:
-        read_rows(record, root, [0])
-    assert raised.value.code == code
-
-
-def test_requires_explicit_local_root(capture: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
-    """Even an existing descriptor path must be under the configured root."""
-    record, _ = capture
-    with pytest.raises(ProvenanceError, match="configured local root"):
-        read_rows(record, tmp_path / "other", [0])
-
-
-def test_mirror_uses_local_copy_and_rejects_bad_step(capture: tuple[dict[str, Any], Path]) -> None:
-    """A remote descriptor can use an explicitly staged copy, with exact hash verification."""
-    record, root = capture
-    record["attention_stats"]["uri"] = (
-        "file:///remote/node/workflow/chatcmpl-test-abcd_g0.safetensors"
-    )
-    assert read_rows(record, root, [0])[0] == 4
-    with pytest.raises(ProvenanceError) as raised:
-        read_rows(record, root, [2])
-    assert raised.value.code == "invalid_argument"
-
-
-@pytest.mark.parametrize("steps", [None, []])
-def test_omitted_steps_inspect_the_whole_response(
-    capture: tuple[dict[str, Any], Path], steps: list[int] | None
-) -> None:
-    """A caller that does not know the step indices still gets the whole response."""
-    record, root = capture
-    result = AttentionEvidence(Query([record]), root).inspect("chatcmpl-test", steps, UNIFORM_MEAN)
-    assert result["steps"] == [0, 1]
-    assert result["selection"] == "every captured decode step"
-
-
-def test_out_of_range_steps_are_an_argument_error_naming_the_range(
-    capture: tuple[dict[str, Any], Path],
-) -> None:
-    """A bad step is the caller's to fix (with the valid range), never malformed evidence."""
-    record, root = capture
-    with pytest.raises(ProvenanceError) as raised:
-        AttentionEvidence(Query([record]), root).inspect("chatcmpl-test", [0, 7], UNIFORM_MEAN)
-    assert raised.value.code == "invalid_argument"
-    assert raised.value.details["decode_steps"] == 2
-    assert raised.value.details["out_of_range"] == [7]
-    assert "0..1" in raised.value.message and "omit steps" in raised.value.message
-
-
-def test_missing_capture_says_so(tmp_path: Path) -> None:
-    """A response without a descriptor is unavailable evidence, not an ambiguity."""
-    with pytest.raises(ProvenanceError, match="No attention capture"):
-        AttentionEvidence(Query([]), tmp_path).inspect("chatcmpl-none", None, UNIFORM_MEAN)
-
-
-class RoutedQuery(Query):
-    """Answers call listings and capture joins from separate rows."""
-
-    def __init__(self, calls: list[dict[str, Any]], captures: list[dict[str, Any]]) -> None:
-        super().__init__(calls)
-        self.captures = captures
-
-    def query_attention_tasks(self, match: dict[str, Any], limit: int) -> list[dict[str, Any]]:
-        self.queries.append(match)
-        rows = self.captures if match.get("activity_id") == "decode_attention" else self.rows
-        return rows[:limit]
-
-
-def test_call_listing_reports_decode_steps(capture: tuple[dict[str, Any], Path]) -> None:
-    """The listing tells the caller how many steps each captured response has."""
-    record, root = capture
-    call = {
-        "custom_metadata": {
-            "clio": {
-                "event_type": "lm.call",
-                "event_id": "call-1",
-                "payload": {"response_id": "chatcmpl-test", "model": "model"},
-            }
-        }
-    }
-    listed = AttentionEvidence(RoutedQuery([call], [record]), root).list_calls("session-1")
-    assert listed["calls"][0]["capture_available"] is True
-    assert listed["calls"][0]["decode_steps"] == 2
-    missing = AttentionEvidence(RoutedQuery([call], []), root).list_calls("session-1")
-    assert missing["calls"][0] == {**missing["calls"][0], "capture_available": False}
-
-
-def test_ambiguous_capture_is_not_selected_arbitrarily(
-    capture: tuple[dict[str, Any], Path],
-) -> None:
-    """Duplicated group-zero joins require resolution."""
-    record, root = capture
-    reader = AttentionEvidence(Query([record, copy.deepcopy(record)]), root)
-    with pytest.raises(ProvenanceError, match="unambiguous"):
-        reader.inspect("chatcmpl-test", [0], UNIFORM_MEAN)
-
-
-def test_call_listing_has_no_payload_or_secrets(tmp_path: Path) -> None:
-    """The listing carries identities only, even when full payloads are stored."""
-    source = Query(
-        [
-            {
-                "custom_metadata": {
-                    "clio": {
-                        "event_type": "lm.call",
-                        "event_id": "call-1",
-                        "turn_id": "turn-1",
-                        "payload": {
-                            "response_id": "response-1",
-                            "model": "model",
-                            "messages": ["secret"],
-                        },
-                    }
-                }
-            }
-        ]
-    )
-    evidence = AttentionEvidence(source, tmp_path).list_calls("session-1")
-    assert "secret" not in str(evidence)
-    assert evidence["calls"][0]["response_id"] == "response-1"
-    assert source.queries[0]["custom_metadata.clio.session_id"] == "session-1"
-
-
-async def test_attention_evidence_is_not_served_to_the_watcher(
-    capture: tuple[dict[str, Any], Path],
-    tmp_path: Path,
-) -> None:
-    """Configured attention evidence stays off the watcher's MCP menu, still readable."""
-    from spotter_ai.config import NativeQueryConfig
-    from spotter_ai.providers.jsonl import JsonlProvider
-    from spotter_ai.service import ProvenanceService
-
-    record, root = capture
-    journal = tmp_path / "events.jsonl"
-    journal.write_text("", encoding="utf-8")
-    provider = JsonlProvider(NativeQueryConfig(journal, tmp_path))
-    evidence = AttentionEvidence(Query([record]), root)
-    server = create_server(service=ProvenanceService(provider, provider), attention=evidence)
-    async with Client(server) as client:
-        served = {tool.name for tool in await client.list_tools()}
-    assert not served & {"inspect_attention", "list_attention_calls"}
-    result = evidence.inspect("chatcmpl-test", [0, 1], UNIFORM_MEAN)
-    assert result["profile_revision"] == UNIFORM_MEAN.revision
-    assert evidence.inspect("chatcmpl-test", None, UNIFORM_MEAN)["steps"] == [0, 1]

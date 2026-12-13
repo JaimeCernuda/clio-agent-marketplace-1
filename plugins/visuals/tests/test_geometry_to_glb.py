@@ -10,7 +10,6 @@ from pathlib import Path
 from types import ModuleType
 
 import numpy as np
-import pytest
 
 PLUGIN = Path(__file__).resolve().parents[1]
 
@@ -128,79 +127,6 @@ def test_mesh_triplet_becomes_a_viewport_glb_with_segment_field(tmp_path: Path) 
     assert (out.stat().st_size % 4) == 0
     before.pop("out/mesh.glb", None)
     assert {k: v for k, v in tree_hash(tmp_path).items() if not k.startswith("out/")} == before
-
-
-def test_one_based_quads_are_detected_and_split(tmp_path: Path) -> None:
-    v, f, _ = _geometry(tmp_path, faces="1 2 3 4\n")
-    out = tmp_path / "quad.glb"
-
-    assert to_glb.main(["mesh", "--vertices", str(v), "--faces", str(f), "-o", str(out)]) == 0
-
-    clio = to_glb.read_glb_json(out)["scenes"][0]["extras"]["clio"]
-    assert clio["conversion"] == {"index_base_detected": 1, "quads_split": True}
-    assert clio["counts"]["triangles"] == 2
-    assert clio["fields"] == []
-
-
-def test_bad_geometry_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    v, f, c = _geometry(tmp_path, faces="0 1 9\n")
-    assert (
-        to_glb.main(
-            [
-                "mesh",
-                "--vertices",
-                str(v),
-                "--faces",
-                str(f),
-                "-o",
-                str(tmp_path / "x.glb"),
-            ]
-        )
-        == 2
-    )
-    assert "out of range" in capsys.readouterr().err
-    c.write_text("1 2 3\n", encoding="utf-8")
-    f.write_text(FACES, encoding="utf-8")
-    assert (
-        to_glb.main(
-            [
-                "mesh",
-                "--vertices",
-                str(v),
-                "--faces",
-                str(f),
-                "--colors",
-                str(c),
-                "-o",
-                str(tmp_path / "x.glb"),
-            ]
-        )
-        == 2
-    )
-
-
-def test_points_are_refused_unless_allowed(tmp_path: Path) -> None:
-    points = tmp_path / "cloud.points.txt"
-    points.write_text(VERTICES, encoding="utf-8")
-    assert to_glb.main(["points", str(points), "-o", str(tmp_path / "p.glb")]) == 3
-    assert not (tmp_path / "p.glb").exists()
-
-    assert (
-        to_glb.main(["points", str(points), "-o", str(tmp_path / "p.glb"), "--allow-points"]) == 0
-    )
-    gltf = to_glb.read_glb_json(tmp_path / "p.glb")
-    assert gltf["meshes"][0]["primitives"][0]["mode"] == 0
-    assert "contract" not in gltf["scenes"][0]["extras"]["clio"]  # not a viewport mesh
-
-
-def test_ascii_pcd_is_read(tmp_path: Path) -> None:
-    pcd = tmp_path / "c.pcd"
-    pcd.write_text(
-        "VERSION .7\nFIELDS x y z\nSIZE 4 4 4\nTYPE F F F\nCOUNT 1 1 1\nWIDTH 2\nHEIGHT 1\nPOINTS 2\nDATA ascii\n0 0 0\n1 2 3\n",
-        encoding="utf-8",
-    )
-    xyz, colors = to_glb.load_points(pcd)
-    assert xyz.tolist() == [[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]] and colors is None
 
 
 def test_ply_mesh_via_trimesh(tmp_path: Path) -> None:

@@ -1,1 +1,0 @@
-"""Marketplace repository lint tests."""
