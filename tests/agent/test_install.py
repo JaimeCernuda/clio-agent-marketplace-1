@@ -76,10 +76,17 @@ def _skill_dirs(plugin: Path) -> list[str]:
 
 
 def _servers(plugin: Path) -> list[str]:
+    """``mcp.json`` servers plus the connector connections ``plugin.json`` names."""
+
     path = plugin / "mcp.json"
-    if not path.is_file():
-        return []
-    return sorted(json.loads(path.read_text("utf-8"))["mcpServers"])
+    servers = (
+        list(json.loads(path.read_text("utf-8"))["mcpServers"])
+        if path.is_file()
+        else []
+    )
+    manifest = json.loads((plugin / "plugin.json").read_text("utf-8"))
+    clio = (manifest.get("extensions") or {}).get("ai.iowarp.clio") or {}
+    return sorted([*servers, *(clio.get("connections") or {})])
 
 
 def _catalogs(plugin: Path) -> list[str]:
@@ -93,15 +100,21 @@ def test_every_plugin_record_carries_its_skills_servers_and_catalogs(records) ->
     for plugin in SHIPPED:
         record = records[plugin]
         root = PLUGINS / plugin
-        got = (
-            sorted(s.id for s in record.skills),
-            sorted(record.mcp_servers),
-            sorted(c.id for c in record.catalogs if c.path),
-            list(record.errors),
-        )
-        want = (_skill_dirs(root), _servers(root), _catalogs(root), [])
-        if got != want:
-            wrong[plugin] = {"got": got, "want": want}
+        got = {
+            "skills": sorted(s.id for s in record.skills),
+            "servers": sorted(record.mcp_servers),
+            "catalogs": sorted(c.id for c in record.catalogs if c.path),
+            "errors": list(record.errors),
+        }
+        want = {
+            "skills": _skill_dirs(root),
+            "servers": _servers(root),
+            "catalogs": _catalogs(root),
+            "errors": [],
+        }
+        for part, loaded in got.items():
+            if loaded != want[part]:
+                wrong[f"{plugin} {part}"] = {"loaded": loaded, "shipped": want[part]}
     assert not wrong, json.dumps(wrong, indent=2)
 
 

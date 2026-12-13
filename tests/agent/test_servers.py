@@ -55,7 +55,12 @@ def _specs(record: Any, scratch: Path) -> dict[str, Any]:
         for name, spec in record.mcp_servers.items()
         if spec.get("type") != "clio-connection"
     }
-    app = SimpleNamespace(state=SimpleNamespace(api_port=8799))
+    # The running app's seams a server value is read from: its API port and the
+    # native provenance journal the CLIO_PROVENANCE_CONFIG handoff names.
+    journal = SimpleNamespace(replay_paths=(scratch / "journal",))
+    app = SimpleNamespace(
+        state=SimpleNamespace(api_port=8799, semantic_trace_backend=journal)
+    )
     supplied = supplied_server_values(app, rows, workspace_root=scratch)
     grouped = server_declarations(rows, supplied)
     return {
@@ -110,13 +115,13 @@ def test_servers_start_and_offer_exactly_the_shipped_tools(
         tools += asyncio.run(_list_tools(name, spec, scratch))
 
     shipped_path = PLUGINS / plugin / "tools.json"
-    live = _render({"plugin_version": record.version, "tools": tools})
-    shipped = shipped_path.read_text("utf-8") if shipped_path.is_file() else ""
+    live = {"plugin_version": record.version, "tools": tools}
+    shipped = (
+        json.loads(shipped_path.read_text("utf-8")) if shipped_path.is_file() else {}
+    )
     if live != shipped and os.environ.get("CLIO_TOOLS_ARTIFACT_DIR"):
         out = Path(os.environ["CLIO_TOOLS_ARTIFACT_DIR"]) / plugin / "tools.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(live, encoding="utf-8")
-    assert [t["name"] for t in tools] == [
-        t["name"] for t in json.loads(shipped or "{}").get("tools", [])
-    ]
+        out.write_text(_render(live), encoding="utf-8")
+    assert [t["name"] for t in tools] == [t["name"] for t in shipped.get("tools", [])]
     assert live == shipped, f"{plugin}: tools.json differs from the live servers"
