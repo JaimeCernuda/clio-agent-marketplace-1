@@ -114,7 +114,11 @@ def test_every_plugin_record_carries_its_skills_servers_and_catalogs(records) ->
         }
         for part, loaded in got.items():
             if loaded != want[part]:
-                wrong[f"{plugin} {part}"] = {"loaded": loaded, "shipped": want[part]}
+                wrong[f"{plugin} {part}"] = {
+                    "loaded": loaded,
+                    "shipped": want[part],
+                    "diagnostics": [d.message for d in record.diagnostics],
+                }
     assert not wrong, json.dumps(wrong, indent=2)
 
 

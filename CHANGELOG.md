@@ -29,6 +29,12 @@
 - clio-relay 1.6.289: server: relay 2.0.3. A person's decline comment reaches the agent on every card; a job card's start is the scheduler's start and its components follow the live scheduler; a stop by the package reads as stopped on request, ended cleanly (jarvis-cd d07f01e7).
 - clio-relay 1.6.288: server: relay 2.0.2. Relay downloads end on a deadline and resume from their partial file; a job's ending and JARVIS's stop record (jarvis-cd fc13d1be) measure time on one clock.
 
+### Fixed
+
+- orca 1.0.2: `install-orca` loads again. A `: ` inside its unquoted description made the
+  SKILL.md front matter invalid YAML, so clio-agent skipped the skill. The new install check
+  found it.
+
 ## [0.11.0] - 2026-12-10
 
 Needs CLIO 0.9.7 or newer (`min_clio_version`). The `run_python` rename matches CLIO
