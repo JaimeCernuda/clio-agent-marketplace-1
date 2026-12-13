@@ -7,100 +7,107 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
-  # The clio-agent the plugin check and plugin tests run against: develop, unless the PR's
-  # branch also exists in clio-agent (a change made in both, where that clio-agent pins this
-  # marketplace). Then the paired branch is the clio-agent this marketplace ships with.
+  # The clio-agent the marketplace is proved against: develop, unless the PR's branch
+  # also exists in clio-agent (a change made in both). Then that paired branch is used.
   CLIO_AGENT_REF: develop
 
 jobs:
-  policy:
-    # Dependency-free: the plugin layout test, the model-pin policy and the
-    # dataset-literal (L3 leakage) lint run on a bare interpreter.
+  static:
+    # Exact, cheap checks on what ships: manifests and tools.json against their schemas,
+    # pins and vendored locks, the two prompt lints, and the plugin-owned MCP servers'
+    # own lint and end-to-end tests.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Test the layout and policy checkers
-        run: uv run --no-project --python 3.13 python -m unittest discover -s tests -v
+      - uses: dorny/paths-filter@v3
+        id: changed
+        with:
+          filters: |
+            relay:
+              - 'plugins/clio-relay/**'
+      - name: Manifests, schemas, pins and vendored locks
+        run: uv run --no-project --python 3.13 --with pytest --with "jsonschema>=4.18" pytest tests/static -q
       - name: Reject undocumented model pins
         run: uv run --no-project --python 3.13 python scripts/check_model_pins.py .
       - name: Reject dataset-specific literals in plugin prompts
         run: uv run --no-project --python 3.13 python scripts/check_skill_literals.py .
+      - name: Plugin MCP server packages (ruff, end-to-end tests)
+        run: |
+          for impl in spotter hdf5-ptc hidden-law-bench wordle-demo; do
+            echo "::group::$impl"
+            (
+              cd "plugins/$impl/impl"
+              uv sync --python 3.13 --locked --extra dev
+              uv run --no-sync ruff check src tests
+              uv run --no-sync pytest tests -q
+            )
+            echo "::endgroup::"
+          done
+      - name: spotter pyright
+        working-directory: plugins/spotter/impl
+        run: uv run --no-sync pyright
+      - name: clio-relay matches the relay release it pins
+        if: steps.changed.outputs.relay == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(grep -oE 'releases/download/v[^/]+' plugins/clio-relay/server/pyproject.toml | head -1 | cut -d/ -f3)
+          uv run --no-project --python 3.13 python scripts/repin_clio_relay.py --check "$tag"
 
-  plugin-check:
-    # The install resolver, run against this checkout: loads every plugin
-    # exactly as install does and resolves every agent class (packs,
-    # requirements, tool and skill collisions, prompt files, fragment budgets).
-    # `--prerelease=allow`: clio-agent depends on pre-release dspy/fastmcp.
+  agent:
+    # The marketplace in a real clio-agent: installed as the auto-trusted default `clio`
+    # marketplace (D1), every plugin's MCP servers started through the agent's spawn
+    # path and compared with the shipped tools.json (D2), every A2UI catalog loaded and
+    # fit against its kernels (D3), then the plugins' own skill-script tests.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: dorny/paths-filter@v3
+        id: changed
+        with:
+          filters: |
+            servers:
+              - 'plugins/*/mcp.json'
+              - 'plugins/*/tools.json'
       - name: The clio-agent this marketplace ships with
         run: |
           ref="${GITHUB_HEAD_REF:-}"
           if [ -n "$ref" ] && git ls-remote --exit-code --heads \
               https://github.com/iowarp/clio-agent "refs/heads/$ref" > /dev/null; then
             echo "CLIO_AGENT_REF=$ref" >> "$GITHUB_ENV"
-            echo "Checking against clio-agent $ref, the paired branch."
+            echo "Proving against clio-agent $ref, the paired branch."
           else
-            echo "Checking against clio-agent $CLIO_AGENT_REF."
+            echo "Proving against clio-agent $CLIO_AGENT_REF."
           fi
-      - name: clio-agent plugin check
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "${{ steps.changed.outputs.servers }}" = true ]; then
+            echo "CLIO_D2_SERVERS=all" >> "$GITHUB_ENV"
+          fi
+      - name: Install, servers and catalogs in clio-agent
         env:
-          CLIO_PLUGIN_STORE: ${{ runner.temp }}/clio-plugin-store
+          CLIO_TOOLS_ARTIFACT_DIR: ${{ runner.temp }}/tools
         run: |
           uv run --python 3.14 --prerelease=allow \
             --with "clio-agent @ git+https://github.com/iowarp/clio-agent@${{ env.CLIO_AGENT_REF }}" \
-            clio-agent plugin check .
-      - name: clio-agent plugin check (smoke-test marketplace)
-        env:
-          CLIO_PLUGIN_STORE: ${{ runner.temp }}/clio-plugin-store
-        run: |
-          uv run --python 3.14 --prerelease=allow \
-            --with "clio-agent @ git+https://github.com/iowarp/clio-agent@${{ env.CLIO_AGENT_REF }}" \
-            clio-agent plugin check testing
-
-  plugin-tests:
-    # Each plugin's own tests (plugins/*/tests): A2UI catalog composability,
-    # subagent contracts, bundled skill scripts and eval tooling. They need
-    # clio-agent (which brings clio-schemas) plus the scientific packages the
-    # skill scripts use (h5py, adios2 and netCDF4 for the format conversion
-    # and Morphorm checks, which otherwise skip).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: The clio-agent this marketplace ships with
-        run: |
-          ref="${GITHUB_HEAD_REF:-}"
-          if [ -n "$ref" ] && git ls-remote --exit-code --heads \
-              https://github.com/iowarp/clio-agent "refs/heads/$ref" > /dev/null; then
-            echo "CLIO_AGENT_REF=$ref" >> "$GITHUB_ENV"
-            echo "Checking against clio-agent $ref, the paired branch."
-          else
-            echo "Checking against clio-agent $CLIO_AGENT_REF."
-          fi
-      - name: Run the plugin tests
+            --with pytest --with "jsonschema>=4.18" \
+            pytest tests/agent -v
+      - name: Live tools manifests (on a mismatch)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools-json
+          path: ${{ runner.temp }}/tools
+          if-no-files-found: ignore
+      - name: Plugin skill scripts
+        if: success() || failure()
         run: |
           uv run --python 3.14 --prerelease=allow \
             --with "clio-agent @ git+https://github.com/iowarp/clio-agent@${{ env.CLIO_AGENT_REF }}" \
             --with "numpy>=1.24" --with "jsonschema>=4.18" --with pyarrow --with trimesh \
             --with h5py --with adios2 --with netCDF4 \
             --with pytest \
-            pytest plugins/*/tests -v
-
-  spotter-impl:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --project plugins/spotter/impl --python 3.13 --locked --extra dev
-      - run: uv run --no-sync ruff check src tests
-        working-directory: plugins/spotter/impl
-      - run: uv run --no-sync pyright
-        working-directory: plugins/spotter/impl
-      - run: uv run --no-sync pytest tests -q
-        working-directory: plugins/spotter/impl
+            pytest plugins/*/tests -q

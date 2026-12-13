@@ -1,7 +1,7 @@
 {
   "repository": "JaimeCernuda/kicad-mcp-pro",
   "commit": "c1f27d4c229920d1b42981030f90b7e092bd5488",
-  "note": "Copied verbatim from skills/ of the fork at this commit; tests/test_kicad_plugin.py checks the copies.",
+  "note": "Copied verbatim from skills/ of the fork at this commit; tests/static/test_static.py checks the copies.",
   "files": {
     "skills/drc-check/SKILL.md": "cb301dabffc8c8ebec05939113b940ae61e4ff6c575455439eb7db58e74a6f3a",
     "skills/fabrication-output/SKILL.md": "c43720a097d61e8c1f5241a454dd2f1c27d0852ad72270b4cfed11b03396f644",
