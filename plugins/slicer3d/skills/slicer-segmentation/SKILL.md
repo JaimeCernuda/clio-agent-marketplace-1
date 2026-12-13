@@ -188,14 +188,54 @@ whole scripts and single strokes. A script cannot undo an earlier step (the
 stack is held as one group while the script runs); to take back the script's
 own work, raise, and the tool undoes it.
 
+## An engine on another machine
+
+When the scan is on a cluster, or too large for this machine, the engine runs
+there as a service and these same tools work on it. The scan is not copied
+here: the page in the tab is drawn on that machine, and only pictures and
+clicks cross the link.
+
+1. **Start it** with relay's `serve`: the `slicer3d` service package of the
+   site's packages, one port named `engine` (`http`, health path
+   `/clio/health`; its protection is a bearer token the package makes on the
+   node). Choose the node by the volume's memory need, not by ranks: the
+   engine is one process. The result gives the port's address on this machine
+   and the execution's folder on the site.
+2. **Bring its endpoint record here.** The service writes
+   `slicer3d-endpoint.json` in its state folder: under the execution's
+   folder, `shared/<step>/slicer3d/` (list it when unsure). Use relay's
+   `files` with `download` to put it at a path in the workspace. `download`
+   moves the file itself and returns only its size and hash. The record holds
+   the engine's secret: it is never read, printed or shown, by you or to the
+   person.
+3. **Name it.** Call `open_view` with the scan's path on the site and `engine`
+   set to the downloaded file's path. The server takes the record into its own
+   folder and removes the file from the workspace. Keep giving the same
+   `engine` path on every `open_view` and `export_label_volume`; it tells
+   CLIO those paths are the site's. The other tools need nothing: they work on
+   that engine until another record is named.
+4. **Stop it** with `serve`'s `stop` when the work is done. The engine saves
+   its scene on the site first, and the result names the file. A service that
+   was started again has a new record: download it to the same path.
+
+Every `open_view` result says where the engine runs. Two
+package parameters matter on some sites, and the package's description
+explains both: `renderer_dir`, for nodes that have no EGL library, and
+`install_python`, where the site's own Python cannot make an environment. A
+start that fails says which one it needs.
+
 ## Loading and saving
 
 - `open_view` and `open_volume` clear the scene and then load. A volume
   loaded into a scene that was not cleared leaves the paint tool unattached,
   so the person cannot paint; loading through these two avoids it. One engine
   holds one scene and one segmentation; opening another volume replaces it.
-- NRRD, including files written by `pynrrd`, and image stacks load. With a
-  remote engine, paths are paths on that machine.
+- A volume is one file: NRRD (including files written by `pynrrd`), NIfTI,
+  MetaImage, or a DICOM series. A folder of slice images (TIFF, PNG) does not
+  load: this engine has no reader for them, and `open_view` answers
+  `slice_images_not_read`. `read-ct-volume` turns the folder into one NRRD
+  with its voxel spacing, on the machine that holds it; open that.
+- With an engine on another machine, paths are paths on that machine.
 - `save_scene` writes a scene file that keeps the segments with their names,
   including empty ones. A segmentation written to its own file keeps the
   voxels and loses segment names and empty segments, so it is not the way to

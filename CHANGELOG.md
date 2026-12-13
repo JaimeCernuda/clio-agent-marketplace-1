@@ -30,7 +30,10 @@
   `slicer-segmentation` covers the calls that exist in the engine behind the tab, which
   desktop snippets do not apply, the absent effects and the memory a volume needs;
   `segment-with-a-person` covers the loop from opening a scan to an accepted label volume
-  and its recipe.
+  and its recipe. `slicer-segmentation` also covers an engine on another machine: the
+  service is started with relay's `serve`, its endpoint record is brought here with
+  `files` `download` and named as `engine` in `open_view`, and the scan stays where it is.
+  A folder of slice images does not load in this engine; `read-ct-volume` converts it.
 - `ftetwild` (0.1.0): `mesh-from-segmentation` meshes a label volume with fTetWild
   (`pytetwild` 0.4.2) into a `.vtu` and a flat C3D4 `.inp`, and reports mesh volume against
   the labels, cavities with each difference located, the lowest scaled Jacobian, element

@@ -82,9 +82,10 @@ person and you discussed.
 
 ## When it does not fit, or the scan is elsewhere
 
-A scan too large for this machine is segmented where it fits: Slicer on a
-remote node, reached the same way with the same tools (paths are then paths
-on that machine, and the scan is not copied here), or a cropped or
-downsampled copy made with `read-ct-volume` as the local alternative. A
+A scan too large for this machine, or one that lives on a cluster, is
+segmented where it is: Slicer as a service on a node there, reached with the
+same tools (`slicer-segmentation`, "An engine on another machine": paths are
+then paths on that machine, and the scan is not copied here). A cropped or
+downsampled copy made with `read-ct-volume` is the local alternative. A
 result from a downsampled copy carries its factor: pores below the new voxel
 size are not in it.
