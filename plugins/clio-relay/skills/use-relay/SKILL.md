@@ -56,8 +56,8 @@ gives them:
 - The person's own guide for the site, when there is one: the result then has
   a second text block holding it, and `skill.text` reads `(below)`; when relay
   cannot find the guide, the `skill` field says so. Relay also serves guides
-  as MCP resources (`relay://sites/<site>/skill`); `files` refuses `relay://`
-  URIs, and `describe` reads them.
+  as MCP resources (`relay://sites/<site>/skill`);
+  `files` refuses `relay://` URIs, and `describe` reads them.
 
 `exec_read` with `facts.jarvis.read` followed by `sched info +json`, `rg facts
 show +json`, `rg skill list +json` or `rg skill show NAME +json` reads them
