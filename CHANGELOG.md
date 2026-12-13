@@ -60,6 +60,38 @@
   off a required plugin removes the plugins that require it.
 - CI `plugin-tests` installs the packages the CT, meshing, mesh-view and small-solve
   scripts use.
+- clio-relay 1.6.294: use-relay: a run's outputs count against the site's storage quota, so the real run's total is shown beside its cost and against the free space; when the person asks, CLIO removes a run's outputs with `files` delete (sizing them first and offering to bring back what they keep), or every run's with `site_clean` `remove_outputs`.
+- clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
+- clio-relay 1.6.292: size-a-run: the pace relay reports shows a pilot moving; the run is sized by the step it repeats to its end, and where each holds an inner loop of changing length, the pilot settles on the steps after the cold first one. jarvis-package says the same of progress steps.
+- clio-relay 1.6.291: server: relay 2.0.4. A scheduler's end reads in words, not its code (Slurm says the job completed, not CD), and a failed application whose script Slurm counts as completed says whose exit code it is; JARVIS's stop record names each time's clock (jarvis-cd aaf97c0d).
+- clio-relay 1.6.290: use-relay: a run's view starts with its starting state, the case as built before its first step.
+- clio-relay 1.6.289: server: relay 2.0.3. A person's decline comment reaches the agent on every card; a job card's start is the scheduler's start and its components follow the live scheduler; a stop by the package reads as stopped on request, ended cleanly (jarvis-cd d07f01e7).
+- clio-relay 1.6.288: server: relay 2.0.2. Relay downloads end on a deadline and resume from their partial file; a job's ending and JARVIS's stop record (jarvis-cd fc13d1be) measure time on one clock.
+
+## [0.11.0] - 2026-12-10
+
+Needs CLIO 0.9.7 or newer (`min_clio_version`). The `run_python` rename matches CLIO
+0.9.7.4's built-in tool name.
+
+### Added
+
+- `ai.iowarp.clio/marketplace.json` declares `min_clio_version` (0.9.7). A CLIO older than
+  a revision's minimum keeps its last compatible marketplace revision instead of
+  breaking. CONTRIBUTING.md documents the field.
+- Every plugin manifest carries a human display `title`, and the in-repo MCP servers
+  (hidden-law-bench, wordle-demo and the testing fixtures) declare human tool titles.
+- `tools.json` manifests list the MCP tools of the owned MCP plugins and of the clio-kit
+  2.14.0 plugins (adios, clio-relay, decimer, geo, geospatial, grids, hdf5, hdf5-ptc,
+  landscape, pandas, pubchem, weather and the rest), with a generator pinned to
+  clio-kit 2.14.0.
+
+### Changed
+
+- `run_code` is renamed `run_python` in every plugin's prompts, skills and tool lists
+  (browser, earthscope, hdf5-ptc and others).
+- wtfp is re-pinned to fd9c657 (0.9.1, with declared tool titles).
+- connected-data: the `connect-data` skill signs in through the connect card
+  (`clio.connect-card.v1`).
 - scripts/repin_clio_relay.py: relay's `plugin/` now ships only its `ai.iowarp.clio/`
   files (relay 229c1b5d), so the marketplace-kept files it no longer ships are expected
   and `[tool.marketplace.relay-sync]` keeps no reviewed blobs. The script stops only if
@@ -69,6 +101,11 @@
   relay: the Compute page, the Globus account, loopback sign-in on tacc.tapis.io, the
   sites file, the locked `uv run` launch, the wheel pin with no-build, the launch env and
   use-relay's pointers.
+
+### Fixed
+
+- plugins/alembic: the connector-plugin test allows the display `title` the manifests
+  now carry (develop CI was red on it).
 
 ## [0.10.2] - 2026-12-08
 

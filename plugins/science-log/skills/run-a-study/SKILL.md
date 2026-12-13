@@ -1,7 +1,7 @@
 ---
 name: run-a-study
 title: Run a study
-description: Use to run a study in the study log, from a small experiment run in this conversation to competing hypotheses tested by parallel workflow branches - cited observations, measurements as data, a view of the results, and a conclusion that cites its entries.
+description: Use whenever a question gets answered by running something - a simulation, a measurement, a benchmark, a comparison - even a single run, so the person can check each claim against what was run and seen. Covers one small run in this conversation up to competing hypotheses tested by parallel workflow branches - cited observations, measurements as data, a view of the results, and a conclusion that cites its entries.
 keywords:
 - method
 - study

@@ -200,6 +200,18 @@ guarded site. Anything else, answers included, goes through `exec` with
   `info.facts.outputs_dir`, which `site_clean` keeps, and a package's
   `run_dir` defaults to it. Relay refuses a job that names a path under its
   own directory (`~/.clio-relay`).
+- What runs write counts against the person's storage there, and most sites
+  cap it with a quota. A pilot shows what one saved step or restart writes,
+  so the real run's total belongs beside its time and node-hours when you
+  present it, next to what `quota` or `df` says is free. A run that would not
+  fit is the person's to settle (more space, another directory, fewer saved
+  steps), since each changes what they get back.
+- A run's outputs stay until the person is done with them. When they ask to
+  free space or remove a run, say what its directory holds and its size
+  (`du -sh`), bring back first anything they still want (`files` download),
+  then remove it with `files(op="delete", path=<its run_dir>, recursive=true)`;
+  on a guarded site relay asks the person, naming the path. `site_clean` with
+  `remove_outputs=true` removes every run's outputs at once.
 - When another of relay's services still runs on the site, such as a viewer
   kept up for review, the new `run` or `serve` asks the person whether to end
   it when the new job is submitted. The ask is relay's own.
@@ -274,8 +286,10 @@ or time. In the plan the person approves, say what the view shows and how often
 and how finely it is written, in the program's own terms, and what reads it
 where it is written: ParaView on the machine the run writes to, or, on a
 scheduler's nodes, a pvserver relay serves with the run, started as the run
-is. It is written
-from the start until the run ends, since a view that stops early leaves the
+is. Its first frame is the run's starting state, the case as built before its
+first step, written by the program where it can be or by package code from
+the input, so a wrong start shows before any step is spent on it. It is
+written until the run ends, since a view that stops early leaves the
 person and you blind for the rest of the run, at a pace in wall-clock time
 that suits watching it: a frame every few minutes on a long run, more often
 on a short one. The run's rate (a pilot's, or an estimate before one) turns
