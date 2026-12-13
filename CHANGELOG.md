@@ -4,6 +4,7 @@
 
 ### Changed
 
+- clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
 - clio-relay 1.6.292: size-a-run: the pace relay reports shows a pilot moving; the run is sized by the step it repeats to its end, and where each holds an inner loop of changing length, the pilot settles on the steps after the cold first one. jarvis-package says the same of progress steps.
 - clio-relay 1.6.291: server: relay 2.0.4. A scheduler's end reads in words, not its code (Slurm says the job completed, not CD), and a failed application whose script Slurm counts as completed says whose exit code it is; JARVIS's stop record names each time's clock (jarvis-cd aaf97c0d).
 - clio-relay 1.6.290: use-relay: a run's view starts with its starting state, the case as built before its first step.
