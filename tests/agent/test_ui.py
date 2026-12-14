@@ -23,40 +23,6 @@ FENCE = re.compile(r"[ \t]*```json[ \t]*\n(.*?)\n[ \t]*```", re.DOTALL)
 MESSAGES = {"createSurface", "updateComponents", "updateDataModel", "deleteSurface"}
 CHART_SPECS = sorted(ROOT.glob("plugins/*/skills/*/*.vl.json"))
 
-# Relay's compute catalog is wider than clio-schemas' kernels; relay fixes it upstream.
-# Exact: a new gap fails, and so does a fixed one until it is removed here.
-KNOWN_DRIFT = {
-    "clio-relay-compute": {
-        "TextField.enabled: not in kernel",
-        "clio.choice-table.v1.accessibility: not in kernel",
-        "clio.choice-table.v1.add.label: maxLength None vs 120",
-        "clio.choice-table.v1.columns[].help: maxLength None vs 500",
-        "clio.choice-table.v1.columns[].id: maxLength None vs 128",
-        "clio.choice-table.v1.columns[].options[].label: maxLength None vs 120",
-        "clio.choice-table.v1.columns[].options[].value: maxLength None vs 128",
-        "clio.choice-table.v1.defaults.values{}: maxLength None vs 128",
-        "clio.choice-table.v1.empty: maxLength None vs 500",
-        "clio.choice-table.v1.label: maxLength None vs 120",
-        "clio.choice-table.v1.rowMenu[].id: maxLength None vs 128",
-        "clio.choice-table.v1.rowMenu[].label: maxLength None vs 120",
-        "clio.choice-table.v1.rows[].caption: maxLength None vs 500",
-        "clio.choice-table.v1.rows[].error: maxLength None vs 500",
-        "clio.choice-table.v1.rows[].id: maxLength None vs 128",
-        "clio.choice-table.v1.rows[].menu[].id: maxLength None vs 128",
-        "clio.choice-table.v1.rows[].menu[].label: maxLength None vs 120",
-        "clio.choice-table.v1.rows[].options{}: maxItems None vs 24",
-        "clio.choice-table.v1.rows[].options{}[]: maxLength None vs 128",
-        "clio.choice-table.v1.rows[].subtitle: maxLength None vs 500",
-        "clio.choice-table.v1.rows[].values{}: maxLength None vs 128",
-        (
-            "clio.choice-table.v1.rows|oneOf[1]: $ref "
-            "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding vs None "
-            "(kernel accepts, alias refuses)"
-        ),
-    },
-}
-
-
 def _json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -92,11 +58,7 @@ def test_catalog_loads_in_clio_agent(directory: Path) -> None:
 def test_catalog_components_fit_the_kernels_they_implement(directory: Path) -> None:
     sidecar = _json(directory / "catalog.clio.json")
     gaps = set(drift(_json(directory / "catalog.json"), sidecar, _kernels()))
-    known = KNOWN_DRIFT.get(directory.name, set())
-    assert gaps - known == set(), sorted(gaps - known)
-    assert known - gaps == set(), (
-        f"fixed upstream, drop from KNOWN_DRIFT: {sorted(known - gaps)}"
-    )
+    assert gaps == set(), sorted(gaps)
 
 
 @pytest.mark.parametrize("directory", CATALOGS, ids=lambda p: p.name)

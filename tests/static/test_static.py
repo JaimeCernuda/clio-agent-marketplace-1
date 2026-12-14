@@ -37,12 +37,13 @@ EXTENSION_FIELDS = {
     "accounts",
     "elicitation",
     "title",
+    "category",
     "navigation",
     "setup",
 }
-#: Top-level keys outside agent-plugins 1.0.0 that clio-agent still reads
-#: (``category``: plugins/loader.py). Exact, so a new one fails until it is reviewed.
-OFF_SCHEMA = {"clio-relay": {"category"}}
+#: Top-level keys outside agent-plugins 1.0.0 that clio-agent still reads.
+#: Exact, so a new one fails until it is reviewed.
+OFF_SCHEMA: dict[str, set[str]] = {}
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 SKILL_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*$")
 RELAY_WHEEL = re.compile(
