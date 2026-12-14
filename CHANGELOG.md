@@ -2,6 +2,46 @@
 
 ## [Unreleased]
 
+### Changed
+
+## [0.11.1] - 2026-12-14
+
+### Changed
+
+- clio-relay 1.6.297: server: relay 2.0.8. site records and scheduler facts from relay 2.0.8.
+- clio-relay: `category` now lives under `extensions["ai.iowarp.clio"]`, where clio-agent reads it.
+- tests/agent/test_ui.py: the relay catalog/kernel drift allowlist (`KNOWN_DRIFT`) is removed; every gap now fails CI.
+- CI is narrow and deep: two jobs instead of four, and the line-by-line layout, wording and
+  per-bug tests are gone. `agent` installs this checkout into a real clio-agent as the
+  auto-trusted default `clio` marketplace (with wtfp fetched from git) and checks that every
+  plugin, skill, MCP server, catalog and agent loads. It starts each plugin-owned MCP server
+  plus a clio-kit canary (all of them on pushes, or when an `mcp.json` or `tools.json`
+  changes) through clio-agent's spawn path and requires its live tools to equal the shipped
+  `tools.json`. It loads every A2UI catalog, fits its components against the kernels they
+  implement, and validates the `instructions.md` examples as A2UI messages. `static` validates
+  manifests against the vendored Agent Plugins 1.0.0 schemas and `tools.json` against
+  `schemas/tools.schema.json`, and checks pins and vendored-skill locks, the prompt lints, and
+  the four plugin MCP server packages; `repin_clio_relay.py --check` runs when
+  `plugins/clio-relay/` changes. Plugin script tests are cut to one end-to-end run per script.
+- `repin_clio_relay.py --check` lists marketplace-kept files that relay still ships at the
+  ref for the next repin's review, instead of failing on them.
+
+- clio-relay 1.6.296: use-relay: `files` refusing `relay://` URIs is back on one line, where the layout check reads it (1.6.295's rewrap split it).
+- clio-relay 1.6.295: use-relay, jarvis-package: halved (41 to 20 KB, 21 to 14 KB) by dropping what relay's tool results, refusals and instructions already carry (field inventories, refusal and install-method lists); every reason and every named field or tool stays.
+- clio-relay 1.6.294: use-relay: a run's outputs count against the site's storage quota, so the real run's total is shown beside its cost and against the free space; when the person asks, CLIO removes a run's outputs with `files` delete (sizing them first and offering to bring back what they keep), or every run's with `site_clean` `remove_outputs`.
+- clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
+- clio-relay 1.6.292: size-a-run: the pace relay reports shows a pilot moving; the run is sized by the step it repeats to its end, and where each holds an inner loop of changing length, the pilot settles on the steps after the cold first one. jarvis-package says the same of progress steps.
+- clio-relay 1.6.291: server: relay 2.0.4. A scheduler's end reads in words, not its code (Slurm says the job completed, not CD), and a failed application whose script Slurm counts as completed says whose exit code it is; JARVIS's stop record names each time's clock (jarvis-cd aaf97c0d).
+- clio-relay 1.6.290: use-relay: a run's view starts with its starting state, the case as built before its first step.
+- clio-relay 1.6.289: server: relay 2.0.3. A person's decline comment reaches the agent on every card; a job card's start is the scheduler's start and its components follow the live scheduler; a stop by the package reads as stopped on request, ended cleanly (jarvis-cd d07f01e7).
+- clio-relay 1.6.288: server: relay 2.0.2. Relay downloads end on a deadline and resume from their partial file; a job's ending and JARVIS's stop record (jarvis-cd fc13d1be) measure time on one clock.
+
+### Fixed
+
+- orca 1.0.2: `install-orca` loads again. A `: ` inside its unquoted description made the
+  SKILL.md front matter invalid YAML, so clio-agent skipped the skill. The new install check
+  found it.
+
 ## [0.11.0] - 2026-12-10
 
 Needs CLIO 0.9.7 or newer (`min_clio_version`). The `run_python` rename matches CLIO

@@ -27,8 +27,9 @@ Any other file in relay's ``plugin/`` also stops the script. Then it points
 ``### Changed`` in the CHANGELOG's ``[section]``. It does not commit.
 
 ``--check <ref>`` writes nothing: it compares relay's ``plugin/`` at any ref
-(a tag, branch or sha) with ``plugins/clio-relay`` and exits non-zero on a
-difference.
+(a tag, branch or sha) with ``plugins/clio-relay`` and exits non-zero when a
+relay-owned file differs or a file has no rule. Marketplace-kept files that relay
+still ships at ``ref`` are listed for the next repin's review; they don't fail it.
 """
 
 from __future__ import annotations
@@ -122,9 +123,11 @@ def check(ref: str) -> None:
     mine, _, stray, moved = compare(ref)
     diff = differing(mine)
     print(f"relay {ref}: {len(mine)} relay-owned files; differ: {diff or 'none'}")
-    print(f"marketplace-kept files relay ships and changed: {moved or 'none'}")
+    print(
+        f"marketplace-kept files relay ships and changed (review at repin): {moved or 'none'}"
+    )
     print(f"files no rule places: {stray or 'none'}")
-    if diff or moved or stray:
+    if diff or stray:
         sys.exit(1)
 
 

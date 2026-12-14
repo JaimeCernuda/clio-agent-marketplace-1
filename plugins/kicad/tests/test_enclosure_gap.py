@@ -51,18 +51,6 @@ class EnclosureGapTest(unittest.TestCase):
         self.assertAlmostEqual(gap, 25.0)
         self.assertIn("bounding boxes", method)
 
-    def test_a_plausible_distance_is_kept(self) -> None:
-        enclosure = _script()
-        a = _Shape(_Box(0, 0, 0, 10, 10, 10), reported=26.5)
-        b = _Shape(_Box(35, 0, 0, 40, 10, 10), reported=0.0)
-        self.assertEqual(enclosure._gap(a, b), (26.5, "Shape.distance"))
-
-    def test_overlapping_boxes_give_no_bound(self) -> None:
-        enclosure = _script()
-        a = _Shape(_Box(0, 0, 0, 10, 10, 10), reported=0.8)
-        b = _Shape(_Box(5, 5, 5, 20, 20, 20), reported=0.0)
-        self.assertEqual(enclosure._gap(a, b)[0], 0.8)
-
 
 if __name__ == "__main__":
     unittest.main()

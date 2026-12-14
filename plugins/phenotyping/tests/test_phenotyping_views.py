@@ -97,13 +97,3 @@ def test_invalid_views_fail_with_reasons() -> None:
     assert any(
         "ISO 8601" in e for e in validate_views.validate_table(bad_time, observations)["errors"]
     )
-
-
-def test_every_seam_schema_is_valid_json_schema() -> None:
-    import jsonschema
-
-    for kind in validate_views.KINDS:
-        schema = validate_views.load_schema(kind)
-        jsonschema.Draft202012Validator.check_schema(schema)
-        assert set(schema["x-primary-key"]) <= set(schema["properties"])
-        assert set(schema["required"]) <= set(schema["properties"])

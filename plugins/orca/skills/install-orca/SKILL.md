@@ -1,6 +1,6 @@
 ---
 name: install-orca
-description: When the ASE connector's ORCA calculator reports binary_missing or the person wants ORCA, explain what only they can do (register, accept the licence, download the tarball), install it (unpacked, or with Spack's manual-download recipe), point the ASE connector at it, and check it runs. Untested here: no ORCA install was available.
+description: When the ASE connector's ORCA calculator reports binary_missing or the person wants ORCA, explain what only they can do (register, accept the licence, download the tarball), install it (unpacked, or with Spack's manual-download recipe), point the ASE connector at it, and check it runs. Untested here, since no ORCA install was available.
 keywords: [orca, dft, licence, install, level:L2]
 ---
 
