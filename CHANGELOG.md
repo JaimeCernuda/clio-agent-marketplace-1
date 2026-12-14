@@ -4,6 +4,7 @@
 
 ### Changed
 
+- clio-relay 1.6.297: server: relay 2.0.8. site records and scheduler facts from relay 2.0.8.
 - CI is narrow and deep: two jobs instead of four, and the line-by-line layout, wording and
   per-bug tests are gone. `agent` installs this checkout into a real clio-agent as the
   auto-trusted default `clio` marketplace (with wtfp fetched from git) and checks that every
