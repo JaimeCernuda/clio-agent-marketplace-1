@@ -4,7 +4,13 @@
 
 ### Changed
 
+## [0.11.1] - 2026-12-14
+
+### Changed
+
 - clio-relay 1.6.297: server: relay 2.0.8. site records and scheduler facts from relay 2.0.8.
+- clio-relay: `category` now lives under `extensions["ai.iowarp.clio"]`, where clio-agent reads it.
+- tests/agent/test_ui.py: the relay catalog/kernel drift allowlist (`KNOWN_DRIFT`) is removed; every gap now fails CI.
 - CI is narrow and deep: two jobs instead of four, and the line-by-line layout, wording and
   per-bug tests are gone. `agent` installs this checkout into a real clio-agent as the
   auto-trusted default `clio` marketplace (with wtfp fetched from git) and checks that every
