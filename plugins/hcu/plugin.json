@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hcu",
+  "version": "1.0.0",
+  "description": "Operate desktop applications with the Hybrid Computer Use connector: its AX and GUI tools, and the driver's own guidance on which channel fits which state and what to do when a call fails. It belongs to the Hybrid Computer Use connector: add it to a conversation while that connector is enabled.",
+  "author": {
+    "name": "IoWarp Team"
+  },
+  "license": "MIT",
+  "keywords": [
+    "desktop",
+    "gui",
+    "accessibility",
+    "hybrid computer use"
+  ],
+  "extensions": {
+    "ai.iowarp.clio": {
+      "title": "Hybrid Computer Use",
+      "follows": "hcu",
+      "connections": {
+        "hcu": "hcu"
+      },
+      "requires": [
+        "desktop-control"
+      ]
+    }
+  }
+}
