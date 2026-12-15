@@ -30,6 +30,30 @@ A site the person names that is not in `describe`'s list, or the first site
 of all, is one the person adds on the Compute page; `describe` lists it from
 then on.
 
+## Work on a site runs as a package
+
+A program that does real work on a site (it converts, meshes, solves or
+analyses) runs as a JARVIS package: `run` with `package: {name, parameters}`.
+A package is what the site keeps. Its software is installed once by
+`install`, its parameters and outputs are declared, the person reviews it
+once, the Compute page shows it by name, and the next case or the next
+conversation runs the same thing with other parameters.
+
+When `packages_read(site=..., match=...)` shows no package for the program,
+write one, add it, install it and run it: the `jarvis-package` skill says
+how, and a package for one program is a short `pkg.py` and a
+`contract.yaml`. This holds for a script of your own as well. A script you
+would upload and submit is the body of a package: its inputs become
+parameters, its files become declared outputs, and what it needs installed
+becomes the package's install step.
+
+`run` with a bare `executable` is for a one-off command with nothing to
+keep: a probe that prints a version, a listing too slow for the login node. A
+script uploaded with `files` and submitted as an executable works once and
+leaves nothing behind: no install record, no declared outputs for a view to
+read, nothing the next run can name, and whatever checks it made were typed
+for that run only.
+
 ## Reads never ask
 
 Four tools only read: `describe`, `exec_read`, `files_read` and
