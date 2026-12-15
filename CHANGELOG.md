@@ -2,7 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- desktop-control 1.0.0: lets CLIO operate desktop applications on this computer, with no connector and no server. `drive-the-desktop` decides the route, the driver (`cua` while the person keeps working, `hcu` when they step away, `cua` on Wayland), who has the desktop and what counts as done; `install-desktop-driver` finds or installs a driver per user from its pinned release with the person's approval, offers the connector with the driver's path, and removes it; `raw-desktop-control` covers the drivers' command line and SDK from code and the operating system's own accessibility API (UI Automation helper and traps for Windows, AT-SPI for Linux, the Accessibility API for macOS).
+- hcu 1.0.0: follows the `hcu` (Hybrid Computer Use) connector and requires `desktop-control`. Carries the driver's own `base.md` and `hybrid.md` unchanged from `JaimeCernuda/Hybrid-Computer-Use` at `3dce91a`, pinned in `pinned-skills.json`.
+- cua 1.0.0: follows the `cua` (Cua Driver) connector and requires `desktop-control`. Carries the driver's whole skill pack (`cua-driver`) unchanged from `trycua/cua` tag `cua-driver-rs-v0.76.3`, pinned in `pinned-skills.json`.
+
 ### Changed
+
+- tests/static: `test_pinned_skill_copies_match_their_pin` checks every plugin that pins skills copied from another repository (`fork-skills.json` for kicad, `pinned-skills.json` for hcu and cua), replacing the kicad-only check. A pin may list the plugin's own files in the same folder under `own_files`; kicad has none and is checked as strictly as before.
 
 ## [0.11.1] - 2026-12-14
 
