@@ -1,7 +1,7 @@
 ---
 name: slicer-segmentation
 title: Script a Segmentation in 3D Slicer
-description: Use when writing a script for the 3D Slicer engine behind the tab - which segmentation calls exist there (segments, threshold, islands, smoothing, logical effects, undo, reading a segment as an array), which desktop Slicer snippets do not apply, and how much memory a volume needs.
+description: Use when writing a script for the 3D Slicer engine behind the tab - which segmentation calls exist there (segments, threshold, islands, smoothing, logical effects, undo, reading a segment as an array), which desktop Slicer snippets do not apply, how much memory a volume needs, and where the engine runs when the scan is on a cluster or too large for this machine.
 keywords:
 - level:L2
 - slicer
@@ -13,6 +13,57 @@ shows it in a tab: three slice views and a 3D view the person scrolls, paints
 and erases in. The engine is Slicer's libraries driven through a web
 application, not the desktop program. Most of what is written about scripting
 Slicer assumes the desktop program, so this skill says what exists here.
+
+## Where the engine runs: decide this first
+
+The engine runs where the scan is. A scan that is a file on this machine, and
+fits its memory, is opened here. A scan on a cluster, or one too large for
+this machine, is opened by an engine that runs there as a service, and these
+same tools work on it. **The scan is not copied here**, whatever its size: the
+page in the tab is drawn on that machine, and only pictures and clicks cross
+the link. Downloading a scan to open it locally is the person's choice to
+make, never a first step; say what it would cost and ask.
+
+For a scan on a site:
+
+1. **Start the engine** with relay's `serve`: the `slicer3d` service package
+   of the site's packages (install it first if the site does not have it),
+   one port named `engine` (`http`, health path `/clio/health`; its
+   protection is a bearer token the package makes on the node). Choose the
+   node by the volume's memory need, not by ranks: the engine is one process.
+   The result gives the port's address on this machine and the execution's
+   folder on the site. Two package parameters matter on some sites, and the
+   package's description explains both: `renderer_dir`, for nodes that have
+   no EGL library, and `install_python`, where the site's own Python cannot
+   make an environment. A start that fails says which one it needs.
+2. **Bring its endpoint record here, into your scratch folder.** The service
+   writes `slicer3d-endpoint.json` in its state folder: under the execution's
+   folder, `shared/<step>/slicer3d/` (list it when unsure), or the
+   `state_dir` you gave the package. Use relay's `files` with `download` and
+   a `local_path` in this conversation's scratch folder. **Never the
+   workspace:** a file that lands in the workspace is kept as an output of
+   the conversation, and this record holds the engine's secret. It is never
+   read, printed, edited or shown, by you or to the person.
+3. **Name it.** Call `open_view` with the scan's path on the site and `engine`
+   set to the downloaded file's path. The server takes the record into its own
+   folder and removes the file. Keep giving the same `engine` path on every
+   `open_view` and `export_label_volume`; it tells CLIO those paths are the
+   site's. The other tools need nothing: they work on that engine until
+   another record is named.
+4. **If the engine does not answer** (`endpoint_not_answering`), the port's
+   address on this machine may have changed since the service started: a
+   forward that was started again can listen on another port. Read the
+   service's current address from relay (`serve` with the operation, or
+   `describe`) and pass it as `engine_address` with the same `engine`. The
+   record is not edited.
+5. **Stop it** with `serve`'s `stop` when the work is done. The engine saves
+   its scene on the site first, and the result names the file. A service that
+   was started again has a new record: download it to the same path.
+
+Every `open_view` result says where the engine runs. While the engine runs a
+long script or saves a scene it answers nothing else, and the person's tab
+shows a timeout or keeps loading until it is done: say so before a long step,
+and keep steps short while the person is looking.
 
 ## The tools
 
@@ -187,42 +238,6 @@ Undo belongs to the person: the undo and redo buttons in the tab step through
 whole scripts and single strokes. A script cannot undo an earlier step (the
 stack is held as one group while the script runs); to take back the script's
 own work, raise, and the tool undoes it.
-
-## An engine on another machine
-
-When the scan is on a cluster, or too large for this machine, the engine runs
-there as a service and these same tools work on it. The scan is not copied
-here: the page in the tab is drawn on that machine, and only pictures and
-clicks cross the link.
-
-1. **Start it** with relay's `serve`: the `slicer3d` service package of the
-   site's packages, one port named `engine` (`http`, health path
-   `/clio/health`; its protection is a bearer token the package makes on the
-   node). Choose the node by the volume's memory need, not by ranks: the
-   engine is one process. The result gives the port's address on this machine
-   and the execution's folder on the site.
-2. **Bring its endpoint record here.** The service writes
-   `slicer3d-endpoint.json` in its state folder: under the execution's
-   folder, `shared/<step>/slicer3d/` (list it when unsure). Use relay's
-   `files` with `download` to put it at a path in the workspace. `download`
-   moves the file itself and returns only its size and hash. The record holds
-   the engine's secret: it is never read, printed or shown, by you or to the
-   person.
-3. **Name it.** Call `open_view` with the scan's path on the site and `engine`
-   set to the downloaded file's path. The server takes the record into its own
-   folder and removes the file from the workspace. Keep giving the same
-   `engine` path on every `open_view` and `export_label_volume`; it tells
-   CLIO those paths are the site's. The other tools need nothing: they work on
-   that engine until another record is named.
-4. **Stop it** with `serve`'s `stop` when the work is done. The engine saves
-   its scene on the site first, and the result names the file. A service that
-   was started again has a new record: download it to the same path.
-
-Every `open_view` result says where the engine runs. Two
-package parameters matter on some sites, and the package's description
-explains both: `renderer_dir`, for nodes that have no EGL library, and
-`install_python`, where the site's own Python cannot make an environment. A
-start that fails says which one it needs.
 
 ## Loading and saving
 

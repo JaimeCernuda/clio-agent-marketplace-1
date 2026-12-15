@@ -43,6 +43,18 @@ class Slicer3dPluginTests(unittest.TestCase):
         self.assertEqual(ext["requires"], ["ct-volumes"])
         self.assertFalse((PLUGIN / "mcp.json").exists())
 
+    def test_where_the_engine_runs_is_decided_before_anything_opens(self) -> None:
+        """A scan on a site is opened there. The agent meets that before the tools."""
+        skill = SKILLS["slicer-segmentation"]
+        where = skill.index("## Where the engine runs")
+        self.assertLess(where, skill.index("## The tools"))
+        section = skill[where : skill.index("## The tools")]
+        self.assertIn("The scan is not copied here", section)
+        # The record is a secret: it goes to the scratch folder, never the workspace.
+        self.assertIn("scratch folder", section)
+        self.assertIn("Never the\n   workspace", section)
+        self.assertNotIn("path in the workspace", skill)
+
     def test_the_skills_name_only_live_tools(self) -> None:
         everything = "\n".join(SKILLS.values())
         named = set(re.findall(r"`([a-z_]+)`", everything))
@@ -57,6 +69,10 @@ class Slicer3dPluginTests(unittest.TestCase):
             "slice_images_not_read",
             "renderer_dir",
             "install_python",
+            "state_dir",
+            "local_path",
+            "engine_address",
+            "endpoint_not_answering",
             "as_numpy_array",
             "get_segment_labelmap",
             "add_empty_segment",
