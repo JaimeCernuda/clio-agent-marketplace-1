@@ -64,7 +64,7 @@ words they can judge. For example:
   %LOCALAPPDATA%\Programs\Cua\cua-driver\ and ~\.cua-driver\. It registers a Scheduled Task
   that starts the driver's service at every logon, and Windows will ask for approval once
   to register it (-NoAutoStart leaves the task out). It does not change PATH or connect
-  other agents."
+  other agents, and its usage telemetry is turned off."
 
 If a person declines they can run the exact command in their own terminal.
 
@@ -195,9 +195,11 @@ Flags used, and why:
   the prompt out: the connector still works, since its own `cua-driver mcp` process owns its
   runtime on Windows, but command line calls need a service (`cua-driver serve`) that the
   task would have started.
-- The installer records an pseudonymous installation and usage metadata unless it is turned
-  off (its output says so, and `cua-driver telemetry disable` turns it off). Say so in the
-  approval text and turn it off if the person asks.
+- `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` for the install, then `cua-driver telemetry disable`
+  once it is installed. The driver records pseudonymous installation and usage metadata
+  unless it is turned off, and nobody asked for that either. The variable covers the
+  install itself and the command keeps the choice for later runs. The connector sets the
+  same variable for its server. A person who wants it on turns it back on with the driver's own `telemetry` command.
 
 Linux and macOS:
 
@@ -217,7 +219,9 @@ cbf440c088b93666a09d9dbca1e45e32bfecd5f292299cf531e75576b2476ad6  _install-commo
 EOF
 if command -v sha256sum >/dev/null 2>&1; then sum='sha256sum -c'; else sum='shasum -a 256 -c'; fi
 (cd "$dir" && $sum pinned.sums)
-CUA_DRIVER_RS_VERSION=0.76.3 bash "$dir/install.sh" --no-connect --no-modify-path --no-test
+CUA_DRIVER_RS_TELEMETRY_ENABLED=0 CUA_DRIVER_RS_VERSION=0.76.3 \
+  bash "$dir/install.sh" --no-connect --no-modify-path --no-test
+CUA_DRIVER_RS_TELEMETRY_ENABLED=0 "$HOME/.local/bin/cua-driver" telemetry disable
 ```
 
 Windows:
@@ -241,8 +245,10 @@ try {
         $have = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
         if ($have -ne $files[$name]) { throw "$name does not match its pinned hash (got $have)" }
     }
+    $env:CUA_DRIVER_RS_TELEMETRY_ENABLED = '0'
     & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'install.ps1') -Release 0.76.3 -NoConnect -NoTest -NoPathUpdate
     if ($LASTEXITCODE -ne 0) { throw "the installer exited with $LASTEXITCODE" }
+    & (Join-Path $env:LOCALAPPDATA 'Programs\Cua\cua-driver\bin\cua-driver.exe') telemetry disable
 } finally {
     Remove-Item -Recurse -Force -LiteralPath $dir -ErrorAction SilentlyContinue
 }
