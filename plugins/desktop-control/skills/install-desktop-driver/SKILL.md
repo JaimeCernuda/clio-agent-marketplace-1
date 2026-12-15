@@ -276,7 +276,7 @@ survive a reinstall of the same app. They are the person's to click.
 ## 4. Offer the connector
 
 Offer it with the driver's path as the value of `driver`, so the card arrives filled in
-and the server starts once with it:
+and the server never starts without it:
 
 ```
 offer_plugin(plugin="hcu", values={"driver": "<the path from the installer's last line>"}, reason="...")
