@@ -47,12 +47,16 @@ would upload and submit is the body of a package: its inputs become
 parameters, its files become declared outputs, and what it needs installed
 becomes the package's install step.
 
-`run` with a bare `executable` is for a one-off command with nothing to
-keep: a probe that prints a version, a listing too slow for the login node. A
-script uploaded with `files` and submitted as an executable works once and
-leaves nothing behind: no install record, no declared outputs for a view to
-read, nothing the next run can name, and whatever checks it made were typed
-for that run only.
+`exec` is for looking and preparing on the site's login side: listing,
+probing what is installed, making an environment, staging or converting the
+input data. It is not for the work itself. Anything that computes what you
+will report (an analysis, a segmentation, a mesh, a solve) is a package run,
+however short the script and even when it is needed once: "one-off" describes
+a probe, not a result. `run` with a bare `executable` is a probe on a compute
+node (a version, a listing too slow for the login node); a script uploaded
+with `files` and submitted that way works once and leaves nothing behind: no
+install record, no declared outputs for a view to read, nothing the next run
+can name, and whatever checks it made were typed for that run only.
 
 ## Reads never ask
 

@@ -21,8 +21,9 @@ fits its memory, is opened here. A scan on a cluster, or one too large for
 this machine, is opened by an engine that runs there as a service, and these
 same tools work on it. **The scan is not copied here**, whatever its size: the
 page in the tab is drawn on that machine, and only pictures and clicks cross
-the link. Downloading a scan to open it locally is the person's choice to
-make, never a first step; say what it would cost and ask.
+the link. Where the scan is decides this, so start the engine there without
+asking: it is not a question for the person. A local copy of a scan on a site
+is made only when the person asks for one.
 
 For a scan on a site:
 

@@ -54,6 +54,8 @@ class Slicer3dPluginTests(unittest.TestCase):
         self.assertIn("scratch folder", section)
         self.assertIn("Never the\n   workspace", section)
         self.assertNotIn("path in the workspace", skill)
+        # Where the engine runs is not put to the person as a question.
+        self.assertIn("without\nasking", section)
 
     def test_the_skills_name_only_live_tools(self) -> None:
         everything = "\n".join(SKILLS.values())

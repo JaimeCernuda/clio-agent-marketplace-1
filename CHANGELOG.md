@@ -63,6 +63,7 @@
   off a required plugin removes the plugins that require it.
 - CI `plugin-tests` installs the packages the CT, meshing, mesh-view and small-solve
   scripts use.
+- clio-relay 1.6.296: use-relay: `exec` is for looking and preparing (probing, environments, staging and converting input); what computes a reported result is a package run, even once.
 - clio-relay 1.6.295: use-relay: work on a site runs as a JARVIS package. When the site holds no package for a program, CLIO writes one, adds it, installs it and runs it (`jarvis-package`), its own scripts included; `run` with a bare executable is for a one-off command with nothing to keep.
 - clio-relay 1.6.294: use-relay: a run's outputs count against the site's storage quota, so the real run's total is shown beside its cost and against the free space; when the person asks, CLIO removes a run's outputs with `files` delete (sizing them first and offering to bring back what they keep), or every run's with `site_clean` `remove_outputs`.
 - clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
