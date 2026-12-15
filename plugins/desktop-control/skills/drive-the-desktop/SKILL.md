@@ -32,10 +32,16 @@ can be read back to prove it. The desktop only shows what a window shows. So the
 for a step none of those reaches: a menu with no command behind it, a dialog, state the
 application keeps only in its window.
 
+Naming an application does not by itself call for its window. "In Excel, put these values
+in column A and save it" asks for a workbook, and writing the file and reading it back is
+the precise way to make one. Do that, and say in a sentence that the file was written
+directly and not through the application's window, so the person can ask for the window
+if that is what they meant.
+
 One thing moves the line the other way: an application that has a document open owns it
 and writes its own copy on save, overwriting what was changed in the file underneath. For
-a document that is open, the application is the precise route. The same holds when the
-person asked for the application itself ("in Calc, ..."): that is part of the request.
+a document that is open, the application is the precise route. So is it when the person
+asks to see the work done in the application, or says the application route is the point.
 
 ## Read the machine
 
