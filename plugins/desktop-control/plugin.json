@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "desktop-control",
+  "version": "1.0.0",
+  "description": "Lets CLIO operate desktop applications on this computer: open a program, read its windows, click, type and check the result. It decides which of the two desktop drivers fits the request (Hybrid Computer Use or Cua Driver), installs one with the person's approval, agrees with the person who has the desktop while the agent works, and goes down to the operating system's own accessibility tools when no driver can run.",
+  "author": {
+    "name": "IoWarp Team"
+  },
+  "license": "MIT",
+  "keywords": [
+    "desktop",
+    "gui",
+    "application",
+    "window",
+    "click",
+    "type",
+    "screen",
+    "automation",
+    "accessibility"
+  ],
+  "extensions": {
+    "ai.iowarp.clio": {
+      "title": "Desktop control",
+      "category": "Desktop control"
+    }
+  }
+}
