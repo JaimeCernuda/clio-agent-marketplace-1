@@ -11,6 +11,10 @@ what the person has to agree to before input is sent, are in `drive-the-desktop`
 task, a later task in the same conversation included, because this driver takes over the
 mouse and keyboard and the person may be back at them.
 
+The driving itself belongs to `hcu-operator`, the small fast agent this plugin brings
+(`drive-the-desktop` says what to put in its task). What follows is for the one call you
+make yourself, and for reading what an operator reports.
+
 The Hybrid Computer Use connector gives the agent two tools, `AX` (the accessibility
 tree: applications, windows, controls found by role and name) and `GUI` (the screen:
 screenshots and input at pixels). Their descriptions give the call shapes. The two files

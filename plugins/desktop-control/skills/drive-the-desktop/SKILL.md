@@ -64,22 +64,23 @@ installed.
 
 ## Opening the application
 
-On Windows a windowed application cannot be started from inside CLIO's sandbox. The start
-fails with an error about an RPC endpoint, or returns with nothing opened, whichever way it
-is launched. Start it with a shell command that asks to run outside the sandbox and says
-why, on the first try; the person approves it. Use the driver's own way of opening an
-application instead where it has one (see the driver's guidance).
+The operator (below) opens the application through the driver: Cua's `launch_app`, or
+the Run dialog with Hybrid Computer Use. That needs no shell command and no approval of
+its own.
+
+When you start one from the shell yourself: on Windows a windowed application cannot be
+started from inside CLIO's sandbox. The start fails with an error about an RPC endpoint, or
+returns with nothing opened, whichever way it is launched. Ask for the outside-sandbox run
+with the reason on the first try, and give the command no deadline. The call comes back
+once the command itself has ended and names the program that is still running; from then on
+that program is a background task of the conversation, and stopping the task closes it.
 
 A window that has just opened takes the foreground, whichever driver or command opened
 it: on Windows a launch asked to start minimized still came to the front and stayed there.
 So opening the application is itself a step that takes the person's focus, `cua` included.
 Say so before doing it when the person is working at the machine, in the same words as any
-other foreground step.
-
-The call comes back once the command itself has ended and names the program that is still
-running; from then on that program is a background task of the conversation, and stopping
-the task closes it. An application the task opened is the task's to close at the end; one
-the person already had open is left as it was found.
+other foreground step. An application the task opened is the task's to close at the end;
+one the person already had open is left as it was found.
 
 ## Choose the driver
 
@@ -120,6 +121,42 @@ the person has agreed to keep their hands off for this task.
 
 Background work through `cua` needs no such agreement while it stays in the background,
 which is what makes it the choice for someone who keeps working.
+
+## Hand the driving to the operator
+
+Each driver's plugin brings an operator: a small agent on a fast model whose prompt holds
+that driver's batching rules, `hcu-operator` and `cua-operator`. Once the route, the
+driver and the agreement with the person are settled, start the operator with the task
+(`spawn_agent_task` with `agent`, or `spawn_agents_parallel` with `wait` to get its report
+in the same call) and wait for its report. Do not drive the application yourself one
+action per step.
+
+The reason is time, and it was measured. The same task, twelve values and a formula into a
+spreadsheet and a save, took 4 to 22 minutes and 35 to 80 model steps when the
+conversation's own agent drove it, at 1 to 6 dollars. Each of its steps carried the whole
+conversation and one action. Written as six batched calls it takes about a minute, and
+the driver's authors report about seventeen steps and three minutes for a benchmark task.
+The operator starts from the batch, with a small context, and its pictures and trees never
+enter this conversation.
+
+The operator knows only the task you write, so the task carries:
+
+- the goal and what counts as done, in the application's own terms ("saved under the
+  full path given, and the title bar names the file");
+- every value, text and full file path it will need, exactly as they are to be entered;
+- what is already open (window titles) and whether to open the application itself;
+- what the person agreed to: hands off the mouse and keyboard for `hcu`; for `cua`,
+  whether a step in the foreground is agreed;
+- what to leave open and what to close.
+
+One operator at a time: there is one desktop. When its report comes back, check the result
+by the evidence the result calls for (a saved file is parsed from disk, which you can do
+and it cannot), do not redo its work another way, and tell the person the desktop is
+theirs. A report that says a step needs the foreground, or that something could not be
+checked, is the operator doing its job: settle that with the person and send it back with
+the answer.
+
+Drive a step yourself only when it is one call: a single look at a window, a single read.
 
 ## When the person comes back
 

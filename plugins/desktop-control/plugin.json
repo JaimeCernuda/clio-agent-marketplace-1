@@ -21,7 +21,10 @@
   "extensions": {
     "ai.iowarp.clio": {
       "title": "Desktop control",
-      "category": "Desktop control"
+      "category": "Desktop control",
+      "requires": [
+        "delegation"
+      ]
     }
   }
 }
