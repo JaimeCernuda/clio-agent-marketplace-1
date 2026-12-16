@@ -56,6 +56,56 @@ clear material, and take the middle.
   can be trusted for, from the voxel size, and do not read the count of
   pores below it as a result.
 
+## Small pores in a noisy scan: measure, look, then choose
+
+A pore a few voxels across is only a little darker than the material around
+it, and the material is noisy. Its voxels and the noise overlap, so a cut-off
+taken from the histogram, or a "smallest pore" taken from habit, decides the
+answer by itself: too strict and the sample comes out fully dense, too loose
+and it is full of pores that are noise. Neither number may be picked by feel.
+
+`scripts/pore_candidates.py` measures what the scan can support, on the
+machine that holds it (on a site, as a package run; see `use-relay`):
+
+```bash
+uv run scripts/pore_candidates.py SCAN.nrrd --out DIR
+```
+
+- It finds the part, measures the noise of the material, and tries a ladder
+  of cut-offs counted in noise widths, the same on any scan.
+- At each cut-off it counts dark objects (the candidates) and bright objects,
+  by size class. Noise makes bright objects as often as dark ones and a pore
+  is only dark, so the bright count is how many of the candidates are
+  expected to be noise. `estimated_real_share` is that, per size class.
+- It keeps the smallest class (8 to 26 voxels) as a class with its own
+  estimate. Eight voxels (2 x 2 x 2) is the smallest pore the field counts;
+  nothing larger is dropped for its size. Small pores are where fatigue
+  cracks start, so "too small to trust" is a number to report, not a filter.
+- It writes one picture sheet per cut-off: candidates of every size class at
+  pore scale, plain and outlined. **Look at the sheets before choosing a
+  cut-off**, and show them to the person with the table. A whole slice of a
+  large scan cannot show a pore of a few voxels; the sheet can. Round and
+  dark against speckle is a pore; a shape that follows the speckle is not.
+- `--write-labels K` writes the label volume at the cut-off chosen, for the
+  tab, the statistics and the mesher.
+
+How to read the result, and what to say:
+
+- Give the porosity as what the chosen cut-off finds, with the cut-offs
+  either side, and for each size class how much of it is estimated real. A
+  class that is mostly noise at every cut-off is reported as not resolved by
+  this scan, with its count as an upper bound, never as zero.
+- The estimate assumes the noise is the same bright as dark. A metal with
+  bright inclusions, or a scan with rings or streaks, breaks that: the sheets
+  show it, and then the bright count is too high and the estimate is low.
+- The choice of cut-off is the person's, with the sheets and the table in
+  front of them. Open the labels in the tab at the cut-off you propose, so
+  they can scroll to the candidates and correct them.
+- A threshold of any kind reaches the larger pores first. Where the person's
+  own reference holds many more small pores than any cut-off supports, say
+  so: that reference probably came from a trained segmenter, and a threshold
+  will not reproduce it.
+
 ## Which segmenter
 
 Use the one the person names. Otherwise choose from what this conversation

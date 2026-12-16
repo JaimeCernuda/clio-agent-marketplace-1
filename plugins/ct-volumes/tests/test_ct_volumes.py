@@ -34,6 +34,9 @@ pore_statistics = _load(
 )
 run_recipe = _load("run_recipe", SKILLS / "run-many-scans" / "scripts" / "run_recipe.py")
 make_block = _load("make_block", PLUGIN / "tests" / "make_block.py")
+pore_candidates = _load(
+    "pore_candidates", SKILLS / "segment-ct-volume" / "scripts" / "pore_candidates.py"
+)
 
 SPACING = 0.02
 
@@ -396,3 +399,133 @@ def test_info_has_no_sidecar_entry_when_nothing_is_beside_the_slices(
     stack.mkdir()
     tifffile.imwrite(stack / "0001.tiff", np.zeros((4, 4), np.uint8))
     assert "sidecar" not in ct_volume.info(str(stack))
+
+
+def test_pore_candidates_finds_the_known_pores_without_being_given_a_threshold(
+    tmp_path: Path, block, capsys
+) -> None:
+    pytest.importorskip("PIL")
+    folder, truth = block
+    out = tmp_path / "candidates"
+    assert (
+        pore_candidates.main(
+            [
+                str(folder / "grey.nrrd"),
+                "--out",
+                str(out),
+                "--ladder",
+                "5,8",
+                "--write-labels",
+                "5",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    found = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
+    # The noise is measured from the scan, and the cut-offs are multiples of it.
+    assert 0 < found["noise_sigma_of_drop"] < 0.1
+    five, eight = found["cutoffs"]
+    assert five["cutoff_in_noise"] == 5 and five["drop_percent"] < eight["drop_percent"]
+    objects = sum(row["dark_objects"] for row in five["by_size"]) + five["objects_under_8_voxels"]
+    voxels = sum(row["void_voxels"] for row in five["by_size"])
+    assert objects == truth["pore_count"]
+    assert abs(voxels - truth["void_voxels"]) <= 0.01 * truth["void_voxels"]
+    # A deep pore is not swollen by a low cut-off: both cut-offs draw the same pores.
+    assert sum(row["void_voxels"] for row in eight["by_size"]) == pytest.approx(voxels, rel=0.01)
+    # Noise makes no bright object eight widths deep, so every candidate there is real.
+    assert all(row["bright_objects"] == 0 for row in eight["by_size"])
+    assert all(row["estimated_real"] == row["dark_objects"] for row in eight["by_size"])
+    # A picture sheet at pore scale, and the pack's label volume with both segments.
+    assert (out / five["sheet"]).stat().st_size > 1000
+    labels = label_volume.read_label_volume(five["labels"])
+    assert labels.segments == {1: "void", 2: "material"}
+    assert int((labels.data == 1).sum()) == five["labels_void_voxels"]
+    reference = label_volume.read_label_volume(folder / "truth.nrrd")
+    agree = (labels.data == 1) & (reference.data == reference.value_of("void"))
+    assert agree.sum() >= 0.99 * truth["void_voxels"]
+
+
+def test_pore_candidates_keeps_the_smallest_class_and_says_how_much_of_it_is_noise(
+    tmp_path: Path, capsys
+) -> None:
+    """Faint pores of a few voxels in a noisy volume: reported with an estimate, not dropped."""
+    pytest.importorskip("PIL")
+    rng = np.random.default_rng(3)
+    size = 72
+    grey = np.full((size, size, size), 20000.0)
+    centres = [(x, y, z) for x in (18, 36, 54) for y in (18, 36, 54) for z in (18, 36, 54)]
+    for x, y, z in centres:  # 27 pores of 2 x 2 x 3 = 12 voxels, 30 % darker
+        grey[x : x + 2, y : y + 2, z : z + 3] *= 0.7
+    grey += rng.normal(0, 1200, grey.shape)  # noise of 6 % of the level
+    grey[:4] = grey[-4:] = 0
+    grey[:, :4] = grey[:, -4:] = 0
+    grey[:, :, :4] = grey[:, :, -4:] = 0
+    source = tmp_path / "faint.nrrd"
+    label_volume.write_volume(source, grey.clip(0, 65535).astype(np.uint16), (0.005,) * 3)
+    out = tmp_path / "out"
+    assert pore_candidates.main([str(source), "--out", str(out), "--ladder", "3,5"]) == 0
+    capsys.readouterr()
+    found = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
+    loose, strict = found["cutoffs"]
+    assert strict["by_size"][0]["size_class_voxels"] == "8 to 26"
+
+    def total(cutoff: dict, key: str) -> int:
+        return sum(row[key] for row in cutoff["by_size"])
+
+    # Five noise widths: every one of the 27 pores, most in the smallest class, none of it noise.
+    assert total(strict, "dark_objects") == 27 and strict["objects_under_8_voxels"] == 0
+    assert strict["by_size"][0]["dark_objects"] >= 20
+    assert total(strict, "bright_objects") == 0
+    assert total(strict, "estimated_real") == 27
+    # Three noise widths marks more, and the bright count says most of the extra is noise.
+    assert total(loose, "dark_objects") > 27
+    assert total(loose, "bright_objects") >= 10
+    assert total(loose, "estimated_real") < total(loose, "dark_objects")
+
+
+def test_export_pore_blocks_finds_planted_pores_and_writes_blocks_the_mesher_reads(
+    tmp_path: Path,
+) -> None:
+    """The script CLIO captured: a slice stack in, one labelled block per interior pore out."""
+
+    import subprocess
+
+    image = pytest.importorskip("PIL.Image")
+    rng = np.random.default_rng(5)
+    size = 96
+    z, y, x = np.mgrid[:size, :size, :size]
+    body = (y - size / 2) ** 2 + (x - size / 2) ** 2 < (size / 2 - 6) ** 2
+    grey = np.where(body, 21000.0, 0.0) + np.where(body, rng.normal(0, 400, body.shape), 0)
+    centres = [(30, 40, 40), (48, 55, 50), (66, 44, 58)]
+    for cz, cy, cx in centres:
+        grey[(z - cz) ** 2 + (y - cy) ** 2 + (x - cx) ** 2 <= 9] = 6000.0  # 123 voxels
+    stack = tmp_path / "scan"
+    stack.mkdir()
+    for index in range(size):
+        image.fromarray(np.clip(grey[index], 0, 65535).astype(np.uint16)).save(
+            stack / f"{index + 1:04d}.tiff"
+        )
+    out = tmp_path / "out"
+    script = SKILLS / "pores-to-meshes" / "scripts" / "export_pore_blocks.py"
+    done = subprocess.run(
+        [sys.executable, str(script), "--src", str(stack), "--pixel_size", "5.0",
+         "--part_thr", "12000", "--nworkers", "2", "--out", str(out)],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    report = json.loads((out / "pore_blocks.json").read_text(encoding="utf-8"))
+    assert report["n_kept"] == 3
+    found = sorted(tuple(round(c) for c in pore["centre_zyx"]) for pore in report["pores"])
+    assert found == sorted(centres)
+    assert all(60 <= pore["voxels"] <= 200 for pore in report["pores"])  # 123 planted, filtered
+    assert set(report["sensitivity"]) == {"0.60", "0.80"}
+    blocks = sorted(out.glob("pore*.nrrd"))
+    assert len(blocks) == 3
+    header = blocks[0].read_bytes().split(b"\n\n", 1)[0].decode()
+    assert 'segments:={"1": "material", "2": "void"}' in header
+    assert "space directions: (0.005,0,0)" in header
+    assert (out / "kept_pores_gallery.png").is_file()
+    assert (out / "preprocess_check.png").is_file()
+
