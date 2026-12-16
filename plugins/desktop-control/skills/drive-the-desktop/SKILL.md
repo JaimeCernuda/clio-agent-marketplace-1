@@ -62,6 +62,14 @@ installed.
   the pinned one. A driver at the pinned version is used as it is: asking the person to
   approve an install of what is already there spends their attention for nothing.
 
+## Opening the application
+
+A shell command returns when everything it started has exited, and an application is
+meant to stay open. Start one through the driver's own way of opening an application when
+it has one (see the driver's guidance), or as a background shell task, so the turn is not
+left waiting on a window that will not close. An application the task opened is the
+task's to close at the end; one the person already had open is left as it was found.
+
 ## Choose the driver
 
 | Situation | Driver | Why |
