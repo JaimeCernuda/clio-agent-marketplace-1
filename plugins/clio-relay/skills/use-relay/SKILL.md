@@ -32,31 +32,43 @@ then on.
 
 ## Work on a site runs as a package
 
-A program that does real work on a site (it converts, meshes, solves or
-analyses) runs as a JARVIS package: `run` with `package: {name, parameters}`.
-A package is what the site keeps. Its software is installed once by
-`install`, its parameters and outputs are declared, the person reviews it
-once, the Compute page shows it by name, and the next case or the next
-conversation runs the same thing with other parameters.
+A command that computes something on a site and a job you hand the scheduler
+yourself both leave nothing behind. There is no job on the Compute page, no
+record of which inputs and parameters gave the result, no declared output a
+view can open, nothing the person can cancel, and nothing the next
+conversation or a collaborator can run again by name. A number or a file you
+will show the person needs all of that, so work on a site runs as a JARVIS
+package: `run` with `package: {name, parameters}`.
 
-When `packages_read(site=..., match=...)` shows no package for the program,
-write one, add it, install it and run it: the `jarvis-package` skill says
-how, and a package for one program is a short `pkg.py` and a
-`contract.yaml`. This holds for a script of your own as well. A script you
-would upload and submit is the body of a package: its inputs become
-parameters, its files become declared outputs, and what it needs installed
-becomes the package's install step.
+A package exists for few programs, and none exists for a script you have just
+written. That is the ordinary case, and it takes one call:
+
+1. Write the script so it takes each input as `--name value` and writes its
+   files under the folder given as `--out`. Upload it with `files`.
+2. `packages(op="new", site=..., name="<repo>.<package>", script=<its path on
+   the site>, parameters={name: default, ...}, outputs=[...], needs=[...])`.
+   Relay makes the whole package around the script on the site and registers
+   it. `needs` are the pip requirements the script imports.
+3. `run(site=..., spec={"package": {"name": "<repo>.<package>",
+   "parameters": {...}}})`. The script runs on a compute node; what it printed
+   is in `run.log`, and `clio-run-result.json` records the parameters, the
+   command and how long it took.
+
+The next case is step 3 again with other parameters. A changed script is step
+2 with `force=true`. Another script of the same work is step 2 with the same
+`<repo>` and a new `<package>`: one repository holds them all. A program that needs more than one script, MPI, or a
+live view of its output is a hand-written package (`jarvis-package`).
 
 `exec` is for looking and preparing on the site's login side: listing,
 probing what is installed, making an environment, staging or converting the
-input data. It is not for the work itself. Anything that computes what you
-will report (an analysis, a segmentation, a mesh, a solve) is a package run,
-however short the script and even when it is needed once: "one-off" describes
-a probe, not a result. `run` with a bare `executable` is a probe on a compute
-node (a version, a listing too slow for the login node); a script uploaded
-with `files` and submitted that way works once and leaves nothing behind: no
-install record, no declared outputs for a view to read, nothing the next run
-can name, and whatever checks it made were typed for that run only.
+input data. It runs under the site's login allowance, a few gigabytes and a
+few processor-minutes, which each result states as `login_allowance`; a
+command that ends the way one past it does says so in `over_allowance`. A
+scan held whole in memory, a segmentation, an analysis, a mesh or a solve does
+not fit there and is not meant to: it is a package run. Relay refuses a
+scheduler command through `exec` (`sbatch`, `srun`, `qsub` and the like) and a
+bare executable through `run`, on every site, and the refusal gives the three
+steps above.
 
 ## Reads never ask
 

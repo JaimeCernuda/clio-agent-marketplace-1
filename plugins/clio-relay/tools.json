@@ -1,5 +1,5 @@
 {
-  "plugin_version": "1.6.287",
+  "plugin_version": "1.6.297",
   "tools": [
     {
       "name": "describe",
@@ -1517,7 +1517,7 @@
     {
       "name": "exec",
       "title": "Run one short command on a site",
-      "description": "Run one command on the site's login side and return bounded output. A\ncommand that only reads (ls, squeue, jarvis sched info +json and the like)\nruns through exec_read, which never asks.",
+      "description": "Run one command on the site's login side and return bounded output: for\nlooking and preparing (listing, probing, making an environment, converting\ninput data). It runs under the site's login allowance (result.login_allowance)\nand a scheduler command is refused: work that computes a result is a job, and\na job is a package (packages op=\"new\" makes one from a script). A command that\nonly reads (ls, squeue, jarvis sched info +json and the like) runs through\nexec_read, which never asks.",
       "inputSchema": {
         "properties": {
           "site": {
@@ -1605,12 +1605,15 @@
     },
     {
       "name": "packages",
-      "title": "Add a package repository to a site's JARVIS root",
-      "description": "Register a JARVIS repository the person wrote with the site's JARVIS root,\nthen list the site's packages. Copy the repository's directory, laid out\n<name>/<name>/<package>/pkg.py, into the site's user space with files first,\nand give that site path. add runs jarvis repo add there and installs\nnothing (force replaces a repository of that name). The Python\nrequirements its pyproject.toml declares are part of each package's\nreview digest and card; relay installs them into the site's JARVIS\n(wheels only) once a run is approved, before JARVIS checks it. A guarded\nsite reviews each package by its digest before its first run there. To list\nwhat a site's root holds, use packages_read, which only reads.",
+      "title": "Add a package to a site's JARVIS root, or make one from a script",
+      "description": "Give a site a JARVIS package to run, then list the site's packages.\n\nnew makes a package around one script of your own, on the site, in this one\ncall: upload the script with files, then name it, declare its parameters, the\nfiles it writes and what it imports. The package runs the script on a compute\nnode as `python <script> --<parameter> <value> ... --out <run directory>`,\nkeeps what it prints in run.log and records the run. This is how a conversion,\na segmentation, an analysis or a mesh you wrote runs as a job: run then starts\nit with `package: {name, parameters}`, with a job card, its inputs and outputs\non record, and a name the next run or another person can use.\n\nadd registers a JARVIS repository written by hand: copy its directory, laid out\n<name>/<name>/<package>/pkg.py, into the site's user space with files first and\ngive that site path. It runs jarvis repo add there and installs nothing.\n\nSeveral scripts of one piece of work share a repository: new with the same <repo>\nand another <package> adds to it. force replaces that package (for add, the\nrepository). The Python requirements a\nrepository declares are part of each package's review digest and card; relay\ninstalls them into the site's JARVIS (wheels only) once a run is approved. A\nguarded site reviews each package by its digest before its first run there. To\nlist what a site's root holds, use packages_read, which only reads.",
       "inputSchema": {
         "properties": {
           "op": {
-            "const": "add",
+            "enum": [
+              "add",
+              "new"
+            ],
             "type": "string"
           },
           "site": {
@@ -1618,19 +1621,77 @@
             "type": "string"
           },
           "path": {
-            "description": "The repository directory on the site, from files",
+            "default": "",
+            "description": "add: the repository directory on the site, from files",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "new: the package's name, <repo>.<package>, lower_snake_case",
+            "type": "string"
+          },
+          "script": {
+            "default": "",
+            "description": "new: the script's path on the site, from files",
+            "type": "string"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "new: each parameter with its default; the script receives every one as --name value. The default's form sets the type"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "new: files the script writes, relative to the run directory it receives as --out (a name or a pattern such as overlays/*.png)"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "new: pip requirements the script imports"
+          },
+          "summary": {
+            "default": "",
+            "description": "new: one or two sentences on what the package does",
             "type": "string"
           },
           "force": {
             "default": false,
-            "description": "Replace a repository of the same name",
+            "description": "add: replace the repository; new: replace that package",
             "type": "boolean"
           }
         },
         "required": [
           "op",
-          "site",
-          "path"
+          "site"
         ],
         "type": "object",
         "additionalProperties": false
