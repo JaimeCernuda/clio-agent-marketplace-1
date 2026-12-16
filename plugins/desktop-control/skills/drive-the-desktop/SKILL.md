@@ -64,11 +64,16 @@ installed.
 
 ## Opening the application
 
-A shell command returns when everything it started has exited, and an application is
-meant to stay open. Start one through the driver's own way of opening an application when
-it has one (see the driver's guidance), or as a background shell task, so the turn is not
-left waiting on a window that will not close. An application the task opened is the
-task's to close at the end; one the person already had open is left as it was found.
+On Windows a windowed application cannot be started from inside CLIO's sandbox. The start
+fails with an error about an RPC endpoint, or returns with nothing opened, whichever way it
+is launched. Start it with a shell command that asks to run outside the sandbox and says
+why, on the first try; the person approves it. Use the driver's own way of opening an
+application instead where it has one (see the driver's guidance).
+
+The call comes back once the command itself has ended and names the program that is still
+running; from then on that program is a background task of the conversation, and stopping
+the task closes it. An application the task opened is the task's to close at the end; one
+the person already had open is left as it was found.
 
 ## Choose the driver
 

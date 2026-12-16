@@ -28,6 +28,25 @@ read and carries everything else that is on the person's screen into the convers
 Start from `AX`, and take a screenshot when the tree does not hold what the step needs or
 when a result has to be judged by eye; then zoom on the window in question.
 
+## On Windows
+
+Measured with driver 1.0.2 on Windows 11, with Excel:
+
+- **`type` and `keypress` are not the same kind of input.** `type` hands the characters to
+  the focused control as messages. An ordinary text field takes them. A surface that reads
+  the keyboard itself does not: a spreadsheet's cell grid and the Start menu's search box
+  received nothing, from `GUI` and from `AX` alike, while the call still reported the input
+  as sent. `keypress` presses real keys and did reach them, so text for such a surface goes
+  as key presses, one key per character, in one batch (`2`, `2`, `.`, `5`, `ENTER` filled a
+  cell in under two seconds). When typed text does not show up, that is this, not a missed
+  frame: sending the same `type` again does not help.
+- **A large application's tree can come back incomplete and slowly.** On Excel, a `find`
+  answered `coverage: partial` with no match for a cell, and each `AX` call that acted on the
+  window took 25 to 50 seconds. A partial answer means the tree does not hold the control,
+  so the step is one for the keyboard or the screen.
+- **`activate` is refused while something else holds the foreground**, such as an open
+  Start menu. Close that first (`ESCAPE`), then activate.
+
 The driver sends real mouse and keyboard input to the signed-in desktop, so the person
 has agreed to keep their hands off it for the task (the `drive-the-desktop` skill of the
 `desktop-control` plugin says when and how that is settled). Which driver to use, and how
