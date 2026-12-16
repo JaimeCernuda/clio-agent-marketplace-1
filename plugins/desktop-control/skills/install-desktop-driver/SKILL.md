@@ -64,9 +64,8 @@ words they can judge. For example:
   SHA256SUMS, into ~/.local/share/computer-use/1.0.2-clio.1/. It needs no administrator
   rights."
 - "Install Cua Driver 0.76.3 from the trycua/cua tag cua-driver-rs-v0.76.3 into
-  %LOCALAPPDATA%\Programs\Cua\cua-driver\ and ~\.cua-driver\. It registers a Scheduled Task
-  that starts the driver's service at every logon, and Windows will ask for approval once
-  to register it (-NoAutoStart leaves the task out). It does not change PATH or connect
+  %LOCALAPPDATA%\Programs\Cua\cua-driver\ and ~\.cua-driver\. It needs no administrator
+  rights and registers nothing that starts at logon. It does not change PATH or connect
   other agents, and its usage telemetry is turned off."
 
 If a person declines they can run the exact command in their own terminal.
