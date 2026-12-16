@@ -70,6 +70,12 @@ is launched. Start it with a shell command that asks to run outside the sandbox 
 why, on the first try; the person approves it. Use the driver's own way of opening an
 application instead where it has one (see the driver's guidance).
 
+A window that has just opened takes the foreground, whichever driver or command opened
+it: on Windows a launch asked to start minimized still came to the front and stayed there.
+So opening the application is itself a step that takes the person's focus, `cua` included.
+Say so before doing it when the person is working at the machine, in the same words as any
+other foreground step.
+
 The call comes back once the command itself has ended and names the program that is still
 running; from then on that program is a background task of the conversation, and stopping
 the task closes it. An application the task opened is the task's to close at the end; one
