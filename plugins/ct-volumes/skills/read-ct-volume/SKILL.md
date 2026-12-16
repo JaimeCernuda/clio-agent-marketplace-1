@@ -95,7 +95,15 @@ it; a value written without a name is listed in `unnamed_values`.
 ## What comes next
 
 Reading a scan answers what it is and whether it fits. What is in it (its
-porosity, its pores, a defect) is read from a segmentation: `segment-ct-volume`
-says what that has to deliver and which segmenter this conversation has. When
-the scan is on a compute site, the same facts come from the site: the folder
-listing, one slice's header and the text files beside the slices, read there.
+porosity, its pores, a defect) is read from a segmentation, and a threshold
+you choose and apply yourself is the weakest one: on a noisy scan the number
+it gives moves by orders of magnitude with the cut, and nobody but you sees
+where the cut fell. Load `segment-ct-volume` before writing any thresholding
+of your own. It says what a segmentation has to deliver, and which segmenter
+this conversation has; with 3D Slicer enabled that is `segment-with-a-person`,
+where the scan and your proposal are in front of the person, on this machine
+or on the site where the scan is.
+
+When the scan is on a compute site, the facts above come from the site: the
+folder listing, one slice's header and the text files beside the slices, read
+there.
