@@ -44,6 +44,11 @@ Measured with driver 1.0.2 on Windows 11, with Excel:
   answered `coverage: partial` with no match for a cell, and each `AX` call that acted on the
   window took 25 to 50 seconds. A partial answer means the tree does not hold the control,
   so the step is one for the keyboard or the screen.
+- **An application is started outside CLIO's sandbox.** A shell command that starts a
+  windowed application from inside the sandbox fails with an RPC endpoint error or opens
+  nothing, however it is launched. Ask for the outside-sandbox run, with the reason, on the
+  first try, and give that command no deadline: it comes back as soon as the command ends,
+  naming the program it left running.
 - **`activate` is refused while something else holds the foreground**, such as an open
   Start menu. Close that first (`ESCAPE`), then activate.
 
