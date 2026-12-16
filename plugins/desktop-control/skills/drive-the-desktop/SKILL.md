@@ -75,32 +75,53 @@ with the reason on the first try, and give the command no deadline. The call com
 once the command itself has ended and names the program that is still running; from then on
 that program is a background task of the conversation, and stopping the task closes it.
 
-A window that has just opened takes the foreground, whichever driver or command opened
-it: on Windows a launch asked to start minimized still came to the front and stayed there.
-So opening the application is itself a step that takes the person's focus, `cua` included.
-Say so before doing it when the person is working at the machine, in the same words as any
-other foreground step. An application the task opened is the task's to close at the end;
-one the person already had open is left as it was found.
+How the window opens decides whether it takes the person's focus. Measured on Windows
+with another window in front: `cua`'s launch by the application's name opened Excel and
+Notepad behind it and never came forward; `cua`'s launch by a program path or a file link,
+the Run dialog, and a shell command all brought the new window to the front, where it
+stayed. So for someone who is working at the machine, the application is opened through
+`cua` by name, and any other way of opening it is a foreground step to say beforehand in
+the same words as any other. An application the task opened is the task's to close at the
+end; one the person already had open is left as it was found.
 
 ## Choose the driver
 
+`cua` is the first choice for a desktop task. `hcu` is the second driver, for the rows
+that name it.
+
 | Situation | Driver | Why |
 | --- | --- | --- |
-| The person keeps using the machine while the agent works | `cua` | It acts in the background of a shared desktop where the application allows it, and reports when an action needs the foreground, so it can leave the person's focus and pointer alone |
-| The person steps away, or nobody is at the desktop (a script run, a virtual machine, a remote desktop session), on an X11, Windows or macOS session | `hcu` | It sends real input to the signed-in desktop and batches known steps, which is fast when nobody else needs the machine |
+| A desktop task, whoever is at the machine | `cua` | On the same tasks with the same model it was the faster driver on four kinds of six and level on one, it failed almost no calls, and it sets values and types text as characters, so the keyboard layout of the window does not matter |
+| The person keeps using the machine while the agent works | `cua` | It opens the application behind their window and works on controls by name without taking the focus. It reports the steps an application refuses in the background (a key combination in Excel's main window, a canvas), and those need the person's agreement |
+| `cua` cannot do the step, cannot be installed or started, or the person asks for the other driver | `hcu` | It sends real mouse and keyboard input, so it reaches whatever a person at the keyboard reaches. It needs the desktop to itself, on an X11, Windows or macOS session |
+| Cell formatting, or another long run of keyboard commands in a spreadsheet, on a desktop nobody is using | `hcu` | Excel refuses key combinations in the background, so `cua` works through the ribbon and dialogs and took twice as long there. `hcu` sends dozens of real key presses in one call. Its key names are positions on a US keyboard, so on a window that uses another layout punctuation arrives wrong |
 | A Wayland session | `cua` | `hcu` works on X11, Windows and macOS only |
-| The step needs foreground input (a canvas, a 3D view, an application that polls focus) | Either, once the desktop has been given to the agent | Such a step cannot be done in the background; both drivers then act on what is on screen |
 | The operating system refused to start `hcu` (`blocked_by_system_policy`) | `cua` | The refusal is the system's, and CLIO cannot override it. See `install-desktop-driver` |
 
-When the person has not said whether they will keep working, ask, with both choices in one
-`ask_user` question and what each means for them in a plain sentence ("I can work while you
-keep using the computer, or faster if you leave it alone until I say I am done"). Their
-answer picks the row. Asking costs one question; guessing wrong either interrupts their
-work or leaves them waiting for nothing.
+What was measured (Windows 11, both operators on the same model, the desktop free, six
+tasks of the kinds the desktop benchmarks use, two or three runs each, every result checked
+from its file; the time is the operator's own, in seconds, as the middle run):
 
-Once a driver is chosen, read the guidance of its own plugin before the first call
-(`hybrid-computer-use` for `hcu`, `cua-driver` for `cua`): the tools, their error codes and
-their limits are the driver's, and this skill does not repeat them.
+| Task | `cua` | `hcu` |
+| --- | --- | --- |
+| Replace text in Notepad and save under another name | 33 | 63 |
+| A pixel task in Paint | 41 | 102 |
+| Sort a table and insert a chart in Excel | 54 | 74 |
+| Set a file's property in File Explorer | 27 | 40 |
+| Copy cells from Excel into a Word document as a table | 63 | 73 |
+| Bold a header and set a currency format in Excel | 96 | 45 |
+
+Both passed every run. Most of `hcu`'s time is the driver's own: it reads a large
+application's tree around each batch. Most of `cua`'s is model steps, of which it needs
+more when an application refuses its keys.
+
+There is no question to ask before choosing: start with `cua`. Ask the person only when a
+step needs the foreground, or before the first input through `hcu`, as the next section
+says.
+
+Once a driver is chosen, its operator (below) holds the working rules. The driver's own
+reference is its plugin's skill (`cua-driver` for `cua`, `hybrid-computer-use` for `hcu`),
+for when you make a call yourself.
 
 ## Giving the desktop to the agent
 
@@ -119,8 +140,10 @@ the person has agreed to keep their hands off for this task.
   without waiting. A run nobody watches was set up by someone who left the machine to it,
   and a question no one can answer must not stall it.
 
-Background work through `cua` needs no such agreement while it stays in the background,
-which is what makes it the choice for someone who keeps working.
+Background work through `cua` needs no such agreement while it stays in the background:
+the application opened by name, controls worked by their names. Tell the operator in its
+task whether the person is at the machine, so that it opens the window behind theirs and
+hands the focus back if something took it.
 
 ## Hand the driving to the operator
 
@@ -145,8 +168,9 @@ The operator knows only the task you write, so the task carries:
   full path given, and the title bar names the file");
 - every value, text and full file path it will need, exactly as they are to be entered;
 - what is already open (window titles) and whether to open the application itself;
-- what the person agreed to: hands off the mouse and keyboard for `hcu`; for `cua`,
-  whether a step in the foreground is agreed;
+- who has the desktop: for `cua`, whether the person is working at the machine and
+  whether a step in the foreground is agreed; for `hcu`, that they agreed to keep their
+  hands off the mouse and keyboard;
 - what to leave open and what to close.
 
 One operator at a time: there is one desktop. When its report comes back, check the result
