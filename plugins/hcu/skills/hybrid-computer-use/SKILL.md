@@ -1,6 +1,6 @@
 ---
 name: hybrid-computer-use
-description: Use before the first AX or GUI call of the Hybrid Computer Use connector, and when one of its calls fails, to read the driver's own guidance on which channel fits which state, how to batch actions and what each error code asks for. Comes after drive-the-desktop, which settles whether this driver fits and what the person has agreed to before each task's first input.
+description: The Hybrid Computer Use driver's own reference, as its authors wrote it, on which channel fits which state, how to batch actions and what each error code asks for. hcu-operator, which does the driving, starts with the working rules in its prompt. Read this when you make an AX or GUI call yourself, or when a call fails with a code you cannot answer from what you have. Whether this driver fits and what the person agreed to are in drive-the-desktop.
 ---
 
 # Hybrid Computer Use
@@ -13,7 +13,9 @@ mouse and keyboard and the person may be back at them.
 
 The driving itself belongs to `hcu-operator`, the small fast agent this plugin brings
 (`drive-the-desktop` says what to put in its task). What follows is for the one call you
-make yourself, and for reading what an operator reports.
+make yourself, and for reading what an operator reports. The operator's prompt holds the
+working core of the two files below and what was measured on Windows, so an operator
+starts without them.
 
 The Hybrid Computer Use connector gives the agent two tools, `AX` (the accessibility
 tree: applications, windows, controls found by role and name) and `GUI` (the screen:
@@ -23,11 +25,12 @@ they published them:
 
 - `base.md` holds the principles: what to do before acting on a person's data, who owns
   the state of an open document, when to batch, and which evidence proves which kind of
-  result. Read it before the first call of a task.
+  result. Read it when you drive a task yourself.
 - `hybrid.md` says which channel fits which state (the shell, a running browser's own
   endpoint, `AX` or `GUI`), how to read and plan from one observation, how to wait on a
   state, how to read long text on Linux, and what each error code asks the agent to do.
-  Read it before the first call, and again when a call returns an error.
+  Read it when you drive a task yourself. Its last section, "When Something Fails",
+  is the one to open when a call returns an error you cannot answer.
 
 The order between the two tools is the driver's own, from the table in `hybrid.md`: `AX`
 for menus, dialogs and fields, `GUI` for what `AX` lacks. `AX` finds a control by its role

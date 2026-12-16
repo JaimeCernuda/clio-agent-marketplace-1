@@ -1,7 +1,7 @@
 ---
 name: drive-the-desktop
 title: Drive the desktop
-description: Use when a request needs a desktop application on this computer operated, such as opening a program, clicking its menus, filling its dialogs or reading what its windows show. Decides whether the desktop is the right route, which of the two desktop drivers fits, who has the desktop while the agent works, and what counts as done.
+description: Use when a request needs a desktop application on this computer operated, such as opening a program, clicking its menus, filling its dialogs or reading what its windows show. Decides whether the desktop is the right route, which of the two desktop drivers fits, who has the desktop while the agent works, and what counts as done. The agent that talks with the person settles these, before it hands the driving to an operator.
 keywords:
 - desktop
 - application
