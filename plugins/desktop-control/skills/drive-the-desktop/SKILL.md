@@ -27,9 +27,9 @@ the person answers), `ask_user`, `shell_bash` (with `outside_sandbox` and an
 
 ## Take the most precise route first
 
-A connector, an API, a command line or the file itself says exactly what it changes and
-can be read back to prove it. The desktop only shows what a window shows. So the desktop is
-for a step none of those reaches: a menu with no command behind it, a dialog, state the
+The desktop is the last option. A connector, an API, a command line or the file itself
+says exactly what it changes and can be read back to prove it. The desktop only shows what
+a window shows. So the desktop is for a step none of those reaches: a menu with no command behind it, a dialog, state the
 application keeps only in its window.
 
 Naming an application does not by itself call for its window. "In Excel, put these values
