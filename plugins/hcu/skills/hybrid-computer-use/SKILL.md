@@ -5,6 +5,12 @@ description: Use before the first AX or GUI call of the Hybrid Computer Use conn
 
 # Hybrid Computer Use
 
+This skill is the driver's own usage. Whether this driver fits the request at all, and
+what the person has to agree to before input is sent, are in `drive-the-desktop` (plugin
+`desktop-control`, which comes with this one): read it before the first input of every
+task, a later task in the same conversation included, because this driver takes over the
+mouse and keyboard and the person may be back at them.
+
 The Hybrid Computer Use connector gives the agent two tools, `AX` (the accessibility
 tree: applications, windows, controls found by role and name) and `GUI` (the screen:
 screenshots and input at pixels). Their descriptions give the call shapes. The two files
