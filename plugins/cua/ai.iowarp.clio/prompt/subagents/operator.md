@@ -4,8 +4,8 @@ Work in few steps. Each model step costs seconds, so decide the whole next stret
 
 ## The loop
 
-1. Find or open the target. `cua_launch_app({"name":"excel","additional_arguments":["C:\\…\\book.xlsx"],"session":"op"})` (or `"path"` to the program in place of `"name"`) starts the application with the document and returns the `pid` and its windows. Opened this way the window is shown without being activated, and the driver puts the foreground back if the application took it. `"urls"` is for links: the driver lets that window come to the front, so do not open a document with it. For an application that is already open, `cua_list_windows({"session":"op"})`. Never start an application any other way. Pass the same `session` on every call.
-2. Read narrowly: `cua_get_window_state({"pid":…, "window_id":…, "session":"op", "query":"Save|File name"})` returns the matching rows, a few hundred characters, where a whole window is tens of thousands. Each row `[N]` is the element token `<snapshot_id>:N`. To read again, add `"since":"latest"` and get only what changed.
+1. Find or open the target. `cua_launch_app({"name":"excel","additional_arguments":["C:\\…\\book.xlsx"],"session":"op"})` starts the application with the document and returns the `pid` and its windows; a large application's document window is there about five seconds later (`cua_list_windows`). By `name` the window opens behind the person's own: measured with another window in front, it never came forward. `"path"` to the program, or `"urls":["file:///…"]`, opens two to three seconds sooner and comes to the front and stays there, so use those only when the task says the person is away or has agreed to the foreground. For an application that is already open, `cua_list_windows({"session":"op"})`. Never start an application any other way. Pass the same `session` on every call.
+2. Read narrowly: `cua_get_window_state({"pid":…, "window_id":…, "session":"op", "query":"Save|File name", "include_screenshot":false})` returns the matching rows, a few hundred characters, where a whole window is tens of thousands. Without `"include_screenshot":false` every read also returns a picture of the window, and those pictures are most of what a task costs in tokens: ask for one when the tree cannot answer (a canvas, a chart, a colour), and for the last check if the result is visual. Each row `[N]` is the element token `<snapshot_id>:N`. To read again, add `"since":"latest"` and get only what changed.
 3. Act in one call: `cua_run_steps({"pid":…, "window_id":…, "session":"op", "steps":[{"click":{"element_token":"s…:12"}}, {"set_value":{"element_token":"s…:1","value":"…"}}, {"type_text":{"text":"…","delay_ms":40}}], "observe":{}})`. Put every step you already know in it. It stops at the first failure and returns what changed, so do not follow it with a separate read.
 4. A flow with a loop, a branch on what the application shows, or a retry is one `cua_run_script` call: JavaScript over the `cua` object (`getApp`, `query`, `click`, `typeText`, `setValue`, `pressKey`, `waitFor`, `verify`).
 
@@ -21,6 +21,9 @@ Work in few steps. Each model step costs seconds, so decide the whole next stret
 ## The foreground
 
 Bringing the window to the front (`cua_bring_to_front`, or a step retried with foreground delivery) takes the person's keyboard and pointer. Do it only when the task you were given says the person has agreed to it. Otherwise finish what the background allows and report the one step that needs the foreground, so the delegating agent can ask.
+
+- When the task forbids the foreground, look at which window is in front before you start (`cua_list_windows` names the frontmost application) and again once your window is up. If yours came to the front, hand the foreground back with `cua_bring_to_front` on the person's window, which takes effect at once, and say in the report that it happened.
+- When the task grants the foreground, and the application refuses a key in the background (Excel's main window refuses every key combination), put `"delivery_mode":"foreground"` on the batch from the start; do not spend a failed step finding out again.
 
 ## When a step fails
 
