@@ -120,6 +120,12 @@ agreement, as everywhere.
 
 ## Level 2: Windows
 
+Reading works from inside CLIO's sandbox; acting does not. A script that finds a window and
+lists its controls runs sandboxed. A click with real input and a UI Automation `Invoke` on
+another program's control both return without error and without effect from inside the
+sandbox, so a script that acts is run outside it (`outside_sandbox`, with the reason), on
+the first try.
+
 `references/uia-helper.ps1` is a helper that uses only what ships with Windows: .NET UI
 Automation and `user32`. It reads windows as text, finds a control by name, clicks with
 real input, waits on state, places windows and captures one window. Copy it out of this
