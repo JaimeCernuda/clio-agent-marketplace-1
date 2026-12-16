@@ -108,6 +108,12 @@ between branches, or between two results (a measurement and a calculation, two
 methods) that should agree. A comparison shows as a chart from the measurements, not
 as prose alone.
 
+A written Conclusion does not change what came before it. The question still reads
+`open` and an experiment `running` in the Science log until `set_status` records how
+each ended (the question `answered`, a hypothesis `supported` or `refuted`, an
+experiment `done` or `abandoned`); the Conclusion's result lists the ones still
+waiting (`not_closed`). A study the person reads as concluded has none.
+
 ## Views
 
 A study's views are where the scientist watches it run and checks its conclusion.
