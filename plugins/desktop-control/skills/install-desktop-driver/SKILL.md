@@ -191,14 +191,16 @@ Flags used, and why:
   alone. The connector is given the driver's full path.
 - `--no-test` (Windows: `-NoTest`) skips the installer's self-test at the end, so nothing
   touches the desktop during the install. `cua-driver doctor` is the check afterwards.
-- Windows only: the installer registers a Scheduled Task that runs `cua-driver serve` at
-  every logon, at the highest run level so the driver can reach Store applications. That
-  asks Windows for approval once (a UAC prompt on the person's screen, which is theirs to
-  answer, and the command waits for them; if they decline, the install is otherwise
-  complete). The person is told in the approval text. `-NoAutoStart` leaves the task and
-  the prompt out: the connector still works, since its own `cua-driver mcp` process owns its
-  runtime on Windows, but command line calls need a service (`cua-driver serve`) that the
-  task would have started.
+- Windows only: `-NoAutoStart`. Without it the installer registers a Scheduled Task that
+  runs `cua-driver serve` at every logon, at the highest run level so the driver can reach
+  Store applications, and that asks Windows for approval (a UAC prompt on the person's
+  screen, which is theirs to answer). A program that starts at every logon and an
+  administrator prompt are more than a request to operate an application asks for, so the
+  install here leaves them out. The connector works without the task, since its own
+  `cua-driver mcp` process owns its runtime on Windows. What is lost is command line calls
+  (they need the service the task would have started) and Store applications; leave the
+  flag off only when the person wants one of those, and say in the approval text that a
+  logon task and a Windows prompt come with it.
 - `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` for the install, then `cua-driver telemetry disable`
   once it is installed. The driver records pseudonymous installation and usage metadata
   unless it is turned off, and nobody asked for that either. The variable covers the
@@ -250,7 +252,7 @@ try {
         if ($have -ne $files[$name]) { throw "$name does not match its pinned hash (got $have)" }
     }
     $env:CUA_DRIVER_RS_TELEMETRY_ENABLED = '0'
-    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'install.ps1') -Release 0.76.3 -NoConnect -NoTest -NoPathUpdate
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'install.ps1') -Release 0.76.3 -NoConnect -NoTest -NoPathUpdate -NoAutoStart
     if ($LASTEXITCODE -ne 0) { throw "the installer exited with $LASTEXITCODE" }
     & (Join-Path $env:LOCALAPPDATA 'Programs\Cua\cua-driver\bin\cua-driver.exe') telemetry disable
 } finally {
@@ -258,7 +260,7 @@ try {
 }
 ```
 
-Add `-NoAutoStart` to the last command when the person does not want the logon task.
+Take `-NoAutoStart` off the installer's line only for the two cases above.
 
 The driver ends up at `~/.local/bin/cua-driver` (Linux, macOS) or
 `%LOCALAPPDATA%\Programs\Cua\cua-driver\bin\cua-driver.exe` (Windows). Give the connector
