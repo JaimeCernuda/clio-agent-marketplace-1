@@ -28,6 +28,13 @@ result that is only in a chat answer cannot be checked.
   (the apparatus's inputs, a table's columns), with numbers, `+ - * / ^`, parentheses,
   `pi` and `sqrt exp log abs min max`; a threshold is a `max` or `min`. A formula in
   the data's own names can be drawn against every reading.
+- **An assumption the result rests on** is a Hypothesis too, when the input does not
+  settle it: a number written without a unit, which of two files is the reference, a
+  calibration taken as given. Its claim is the reading you work from and its
+  `refuting_prediction` what would show it wrong. The person then has something to
+  contest in the Science log, and their answer, or the data's, is its `set_status`
+  (`supported` or `refuted`, with the reason). An assumption left inside a sentence of
+  an experiment's method is one nobody was asked about.
 - **Size.** The claims set it. A claim that one approach beats another needs each
   approach tried under shared conditions (the same inputs, seeds or settings), often
   enough that the difference stands out from the run-to-run spread; a single trial

@@ -57,7 +57,10 @@ type, chunking and attributes. It reports:
   often give the number without a unit (`units_stated: false`), and for a
   micro-CT scanner it is micrometres. That is a reading to put to the person
   in one line with the number, not a reason to call the size unknown or to
-  derive another from the source and detector distances. A volume written
+  derive another from the source and detector distances. In a study it is
+  a hypothesis of the study (the reading, and what would show it wrong: a
+  feature of known size in the scan, the instrument's own project file),
+  which the person's answer settles. A volume written
   with a guessed voxel size gives wrong diameters and volumes that look
   right, so `--spacing` takes the confirmed value in mm.
 

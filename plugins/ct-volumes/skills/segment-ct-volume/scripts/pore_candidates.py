@@ -94,8 +94,16 @@ def part_mask(smooth: np.ndarray) -> tuple[np.ndarray, float]:
     return ndi.binary_fill_holes(body), level
 
 
-def objects(depth: np.ndarray, raw: np.ndarray, region: np.ndarray, cutoff: float) -> tuple[np.ndarray, np.ndarray]:
+OFFSETS = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], dtype=np.int64)
+
+
+def objects(
+    drop: np.ndarray, raw: np.ndarray, region: np.ndarray, centre: float, cutoff: float, sign: int
+) -> tuple[np.ndarray, np.ndarray]:
     """Objects deeper than ``cutoff`` in the smoothed volume, drawn on the unsmoothed one.
+
+    ``sign`` is 1 for dark objects (a drop below the level) and -1 for bright
+    ones; depth is ``sign * (value - centre)``.
 
     The cut-off decides whether an object is there. It does not say where its
     edge is: around a deep pore the scan's blur is above any low cut-off for
@@ -105,14 +113,29 @@ def objects(depth: np.ndarray, raw: np.ndarray, region: np.ndarray, cutoff: floa
     the object and of its one-voxel rim that are at least half as deep as the
     object's own deepest smoothed voxel. Returns the labels (0 outside every
     object) and each object's size.
+
+    Candidates are a small part of a scan, so the drawing works on their
+    coordinates and never filters the whole volume.
     """
-    labels, count = ndi.label(region & (depth >= cutoff), structure=STRUCTURE)
+    seed = region & ((drop >= centre + cutoff) if sign > 0 else (drop <= centre - cutoff))
+    labels, count = ndi.label(seed, structure=STRUCTURE)
     if count == 0:
         return labels, np.zeros(0, dtype=np.int64)
+    where = np.argwhere(seed)
+    del seed
+    owner = labels[where[:, 0], where[:, 1], where[:, 2]]
+    depth = sign * (drop[where[:, 0], where[:, 1], where[:, 2]] - centre)
     peak = np.zeros(count + 1, dtype=np.float32)
-    peak[1:] = ndi.maximum(depth, labels, np.arange(1, count + 1))
-    labels = ndi.grey_dilation(labels, footprint=STRUCTURE)
-    drawn = region & (labels > 0) & (raw >= 0.5 * peak[labels])
+    np.maximum.at(peak, owner, depth)
+    half = 0.5 * peak[owner]
+    drawn = np.zeros(drop.shape, dtype=bool)
+    limit = np.array(drop.shape, dtype=np.int64)
+    for offset in OFFSETS:
+        at = where + offset
+        inside = ((at >= 0) & (at < limit)).all(axis=1)
+        x, y, z = at[inside, 0], at[inside, 1], at[inside, 2]
+        keep = region[x, y, z] & (sign * (raw[x, y, z] - centre) >= half[inside])
+        drawn[x[keep], y[keep], z[keep]] = True
     # Two pores that one low cut-off joined are two objects again once drawn.
     labels, count = ndi.label(drawn, structure=STRUCTURE)
     return labels, np.bincount(labels.ravel(), minlength=count + 1)[1:]
@@ -227,9 +250,9 @@ def main(argv: list[str] | None = None) -> int:
         "cutoffs": [],
     }
     for k in ladder:
-        dark_labels, dark_sizes = objects(drop - centre, raw - centre, region, k * noise)
-        bright_labels, bright_sizes = objects(centre - drop, centre - raw, region, k * noise)
+        bright_labels, bright_sizes = objects(drop, raw, region, centre, k * noise, -1)
         del bright_labels
+        dark_labels, dark_sizes = objects(drop, raw, region, centre, k * noise, 1)
         dark, light = by_class(dark_sizes), by_class(bright_sizes)
         voxels = [int(dark_sizes[(dark_sizes >= low) & (dark_sizes <= high)].sum()) for _, low, high in CLASSES]
         rows = []
