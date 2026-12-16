@@ -25,5 +25,5 @@ hcu_operator = Subagent(
     # The fleet's explore role (Fleet settings) names the fast model; unset, the provider's
     # fast family runs, and with none the delegating agent's model does.
     prefers=Prefers(role="explore", effort="low"),
-    max_iters=40,
+    max_iters=80,
 )
