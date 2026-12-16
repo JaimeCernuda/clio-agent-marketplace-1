@@ -66,9 +66,17 @@ has enabled:
   work on the same scene) is the choice for scientific work. A threshold is a
   proposal; the person's eye on the slices is what turns it into a result.
 - **A plain script** that thresholds and labels connected regions is a quick
-  first look: enough to say whether a scan has porosity worth segmenting
-  properly, or to check a small volume. Say that it is a rough answer when
-  you report from it.
+  first look: enough to see what the scan holds and to make a proposal, or to
+  check a small volume. It cannot settle two things. It cannot show that a
+  scan has no porosity: small pores in a noisy scan are only a little darker
+  than the material, inside the range a script has to cut away to avoid
+  counting noise, so "nothing found" is what both a dense part and a missed
+  population look like. And when its own number moves several-fold with the
+  threshold, the smoothing or the depth excluded at the surface, the script
+  has measured its settings, not the part: two careful runs on the same scan
+  then give answers an order of magnitude apart. In either case the script's
+  result is the proposal you bring to the segmenter the person can see, with
+  its spread, and not the answer to report.
 - **A segmentation that already exists** (the person's own, from another
   program) is converted to the label volume with `read-ct-volume` and used as
   it is. Reporting your numbers beside the ones that came with it shows
