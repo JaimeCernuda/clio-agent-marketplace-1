@@ -1,6 +1,6 @@
 ---
 name: hybrid-computer-use
-description: Use before the first AX or GUI call of the Hybrid Computer Use connector, and when one of its calls fails, to read the driver's own guidance on which channel fits which state, how to batch actions and what each error code asks for.
+description: Use before the first AX or GUI call of the Hybrid Computer Use connector, and when one of its calls fails, to read the driver's own guidance on which channel fits which state, how to batch actions and what each error code asks for. Comes after drive-the-desktop, which settles whether this driver fits and what the person has agreed to before each task's first input.
 ---
 
 # Hybrid Computer Use
