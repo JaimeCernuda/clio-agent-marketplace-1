@@ -111,6 +111,60 @@ def _slice_header(path: str) -> dict:
     return out
 
 
+SIDECAR_SUFFIXES = (".txt", ".log", ".ini", ".cfg", ".pca", ".xtekct", ".vgi")
+SIDECAR_MAX_BYTES = 200_000
+SIDECAR_UNIT_WORDS = (
+    "um",
+    "µm",
+    "μm",
+    "micron",
+    "micrometre",
+    "micrometer",
+    "mm",
+    "nm",
+)
+
+
+def sidecars(folder: str) -> list[dict]:
+    """The scanner's own text records beside the slices, as ``name = value`` lines.
+
+    A slice export often leaves the voxel size out of the images and in a small
+    text file next to them. Nothing is interpreted here: each file's values are
+    reported as written, with whether any value or name states a length unit.
+    """
+
+    found: list[dict] = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if not name.lower().endswith(SIDECAR_SUFFIXES) or not os.path.isfile(path):
+            continue
+        if os.path.getsize(path) > SIDECAR_MAX_BYTES:
+            found.append({"file": name, "skipped": "larger than %d bytes" % SIDECAR_MAX_BYTES})
+            continue
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        values: dict[str, str] = {}
+        for line in text.splitlines():
+            for mark in ("=", ":"):
+                if mark in line:
+                    key, value = line.split(mark, 1)
+                    if key.strip() and value.strip():
+                        values[key.strip()] = value.strip()
+                    break
+        size_keys = [k for k in values if "pixel" in k.lower() or "voxel" in k.lower()]
+        stated = any(
+            word in (key + " " + values[key]).lower().replace("(", " ").replace(")", " ").split()
+            for key in size_keys
+            for word in SIDECAR_UNIT_WORDS
+        )
+        entry: dict = {"file": name, "values": values}
+        if size_keys:
+            entry["size_values"] = {key: values[key] for key in size_keys}
+            entry["units_stated"] = stated
+        found.append(entry)
+    return found
+
+
 class Source:
     """A volume read one z slice at a time: ``shape`` is ``(nx, ny, nz)``."""
 
@@ -275,6 +329,9 @@ def info(path: str, dataset: str | None = None) -> dict:
             out["pixel_size_mm"] = None
         out["slice_spacing_mm"] = None
         out["voxel_size_known"] = False
+        beside = sidecars(path)
+        if beside:
+            out["sidecar"] = beside
         return out
     lower = path.lower()
     if lower.endswith((".nrrd", ".nhdr")):

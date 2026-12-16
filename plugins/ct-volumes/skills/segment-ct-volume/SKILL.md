@@ -1,7 +1,7 @@
 ---
 name: segment-ct-volume
 title: Segment a CT Volume
-description: Use when a CT scan must be split into material, void and other phases - to know what a segmentation has to deliver for the later steps and to choose between the segmenters this conversation has.
+description: Use when a CT scan must be split into material, void and other phases, or its porosity, pores or defects measured - to know what a segmentation has to deliver for the later steps and to choose between the segmenters this conversation has.
 keywords:
 - level:L2
 - ct

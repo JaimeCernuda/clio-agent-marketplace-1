@@ -1,7 +1,7 @@
 ---
 name: segment-with-a-person
 title: Segment a Scan Together With the Person
-description: Use when a person wants a CT scan segmented and can look at it - open the 3D Slicer tab, propose a threshold from the histogram, apply it as one script, let the person correct it, read back what changed, report the void fraction with its sensitivity, and on acceptance export the label volume and keep the recipe.
+description: Use when a CT scan is to be segmented, or its porosity, pores or defects measured, and a person can look at it - open the 3D Slicer tab, propose a threshold from the histogram, apply it as one script, let the person correct it, read back what changed, report the void fraction with its sensitivity, and on acceptance export the label volume and keep the recipe.
 keywords:
 - level:L2
 - slicer
@@ -58,7 +58,10 @@ the person paints is there for the next script to read.
    either side. Report all three. Once the person has painted corrections,
    the segmentation is no longer a pure threshold: the exported labels give
    the number that counts, and the sensitivity rows describe the threshold
-   underneath it.
+   underneath it. These numbers, the threshold and what the person changed
+   are the study's measurements and decisions: with the science log enabled
+   they are entered there (`run-a-study`), so the person can trace the
+   reported fraction to the segmentation that gave it.
 8. **When the person accepts**, export the label volume to its place in the
    workspace, `save_scene` so the work can be reopened with its segment
    names, and keep the recipe (`run-many-scans`): the script that was run,

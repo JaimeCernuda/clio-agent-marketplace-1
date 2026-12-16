@@ -50,10 +50,16 @@ type, chunking and attributes. It reports:
 - **Voxel size**, with `voxel_size_known`. NRRD carries it. A TIFF may carry
   the in-plane pixel size in its resolution tags (reported as
   `pixel_size_mm`), and never the slice spacing. HDF5 may hold it in an
-  attribute. When it is not known, it is in the scan's own record (the
-  scanner's log or parameter file beside the slices) or the person knows it.
-  A volume written with a guessed voxel size gives wrong diameters and
-  volumes that look right, so `--spacing` takes the real value in mm.
+  attribute. For a slice folder `info` also reports the text files beside
+  the slices (`sidecar`): the scanner's own record, with each `name = value`
+  line as written. A `Pixel Size` there is the voxel size the instrument
+  reconstructed at, which already includes its magnification; these files
+  often give the number without a unit (`units_stated: false`), and for a
+  micro-CT scanner it is micrometres. That is a reading to put to the person
+  in one line with the number, not a reason to call the size unknown or to
+  derive another from the source and detector distances. A volume written
+  with a guessed voxel size gives wrong diameters and volumes that look
+  right, so `--spacing` takes the confirmed value in mm.
 
 ## Cropping and downsampling
 
@@ -85,3 +91,11 @@ are small label numbers, not grey levels; `labels` prints the distinct values
 it found with their voxel counts, and `--names` says what each one is. What a
 value means is in the segmenting program's export notes or the person knows
 it; a value written without a name is listed in `unnamed_values`.
+
+## What comes next
+
+Reading a scan answers what it is and whether it fits. What is in it (its
+porosity, its pores, a defect) is read from a segmentation: `segment-ct-volume`
+says what that has to deliver and which segmenter this conversation has. When
+the scan is on a compute site, the same facts come from the site: the folder
+listing, one slice's header and the text files beside the slices, read there.

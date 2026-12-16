@@ -47,6 +47,11 @@ are distances to the surface this volume shows.
 
 ## The numbers
 
+What this script reports is a measurement the person will rely on. With the
+science log enabled it belongs to a study (`run-a-study`): the label volume
+it was taken from, the threshold and the summary are entered there, not only
+written in the answer.
+
 Per pore: `voxels`, `volume_mm3`, `equivalent_diameter_mm` (the sphere of the
 same volume), the centre and extent in mm, `surface_area_mm2` and
 `sphericity` (1 for a sphere, lower for flat or branching voids),

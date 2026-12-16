@@ -358,3 +358,41 @@ def test_a_slicer_script_recipe_waits_for_the_engine_then_measures(tmp_path: Pat
     path.write_text(json.dumps(recipe))
     with pytest.raises(ValueError, match="one threshold or slicer_script"):
         run_recipe.load_recipe(str(path))
+
+
+def test_info_reports_the_scanners_record_beside_the_slices(tmp_path: Path) -> None:
+    """A slice export's voxel size is in a text file next to it, often without a unit."""
+
+    tifffile = pytest.importorskip("tifffile")
+    stack = tmp_path / "scan"
+    stack.mkdir()
+    for index in range(3):
+        tifffile.imwrite(stack / f"{index + 1:04d}.tiff", np.zeros((6, 5), np.uint16))
+    (stack / "Header.txt").write_text(
+        "[Det Assembly Info]\n\tOptical Magnification = 4.021800\n[Image Info]\n"
+        "\tImage Width = 5\n\tPixel Size = 5.034986\n\tVoltage = 140.000000\n",
+        encoding="utf-8",
+    )
+    (stack / "notes.txt").write_text("Voxel size (um): 12.5\n", encoding="utf-8")
+
+    facts = ct_volume.info(str(stack))
+
+    assert facts["size_voxels"] == [5, 6, 3]
+    assert facts["voxel_size_known"] is False  # the number is reported, never assumed
+    by_file = {entry["file"]: entry for entry in facts["sidecar"]}
+    header = by_file["Header.txt"]
+    assert header["values"]["Pixel Size"] == "5.034986"
+    assert header["values"]["Optical Magnification"] == "4.021800"
+    assert header["size_values"] == {"Pixel Size": "5.034986"}
+    assert header["units_stated"] is False
+    assert by_file["notes.txt"]["units_stated"] is True
+
+
+def test_info_has_no_sidecar_entry_when_nothing_is_beside_the_slices(
+    tmp_path: Path,
+) -> None:
+    tifffile = pytest.importorskip("tifffile")
+    stack = tmp_path / "bare"
+    stack.mkdir()
+    tifffile.imwrite(stack / "0001.tiff", np.zeros((4, 4), np.uint8))
+    assert "sidecar" not in ct_volume.info(str(stack))
