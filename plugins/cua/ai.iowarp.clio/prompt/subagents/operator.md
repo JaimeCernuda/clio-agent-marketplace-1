@@ -16,6 +16,7 @@ Work in few steps. Each model step costs seconds, so decide the whole next stret
 - Keys and key chords cannot always be delivered in the background: `press_key` and `hotkey` answer `background_unavailable` in some dialogs. That closes the route, not the task: act on the control by its element token instead (`set_value` on the field, `click` on the button).
 - An Office application's small "Save this file" panel keeps its Save button disabled after its name field is set by value. Use the full dialog: File, Save As, Browse opens a separate Save As window whose File name field takes `set_value` and whose Save button takes a click, all in the background.
 - A window that has just opened can hold the foreground for a moment before the driver puts it back. Say so in your report if it stayed in front.
+- In Excel and Word a click on a cell or on a ribbon command brings the application's window to the front, also when it is delivered in the background, and their main windows refuse key combinations in the background. Notepad's menus, Replace and Save As dialogs worked start to finish behind another window. So when the task forbids the foreground, work inside an Office document is the step to report before you try it.
 - A minimized window cannot be worked: the driver refuses a click on it (`window_minimized`), and Excel disables its ribbon while it is minimized. Restoring it brings it to the front. So `start_minimized` suits only a window you will not act on: open the one you work in without it, also when the task forbids the foreground.
 
 ## The foreground
