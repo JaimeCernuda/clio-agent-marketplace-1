@@ -43,6 +43,9 @@ look with `outside_sandbox: true` and say why in the `access_reason`.
 | Version | `computer-use version` should name `1.0.2-clio.1` | `cua-driver --version` should read `0.76.3` |
 | What it lacks | `computer-use doctor` | `cua-driver doctor` |
 
+Finding nothing is an answer, not a failure: end the look with `exit 0`, since a command
+that exits non-zero shows the person a failed step where nothing went wrong.
+
 On Linux and macOS, `find "$HOME/.local/share/computer-use" -maxdepth 2 -name computer-use`
 (Linux) or the same under `"$HOME/Library/Application Support/computer-use"` (macOS) finds
 the Hybrid Computer Use folders. On Windows, `Get-ChildItem
@@ -70,10 +73,11 @@ If a person declines they can run the exact command in their own terminal.
 
 ## 3. Install
 
-Write each Windows script to a file in a scratch folder with the file tool and run it
-with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <file>` (or `pwsh -File`). The
-scripts use only what Windows PowerShell 5.1 has, so they run the same in PowerShell 7.
-Linux and macOS scripts run as they are. Each fetches into a fresh temporary folder,
+Pass each script below as the command itself, whole, on every system. The approval card
+shows the person the command, so a script given as the command is what they read and
+approve; a script written to a file first leaves the card showing only
+`powershell -File install.ps1`, which tells them nothing about what will run. The Windows
+scripts use only what Windows PowerShell 5.1 has, so they run the same in PowerShell 7. Each fetches into a fresh temporary folder,
 checks what it fetched, runs it, and removes the folder.
 
 ### Hybrid Computer Use

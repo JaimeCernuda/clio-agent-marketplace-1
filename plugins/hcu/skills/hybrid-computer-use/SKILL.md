@@ -19,6 +19,15 @@ they published them:
   state, how to read long text on Linux, and what each error code asks the agent to do.
   Read it before the first call, and again when a call returns an error.
 
+The order between the two tools is the driver's own, from the table in `hybrid.md`: `AX`
+for menus, dialogs and fields, `GUI` for what `AX` lacks. `AX` finds a control by its role
+and name, acts on it and reports what changed, in one call and without a picture; that is
+what makes this driver fast. `GUI` is for what has no name to address: a canvas, a drawing,
+a drag. Its screenshot is the whole desktop, every monitor, so it also costs the most to
+read and carries everything else that is on the person's screen into the conversation.
+Start from `AX`, and take a screenshot when the tree does not hold what the step needs or
+when a result has to be judged by eye; then zoom on the window in question.
+
 The driver sends real mouse and keyboard input to the signed-in desktop, so the person
 has agreed to keep their hands off it for the task (the `drive-the-desktop` skill of the
 `desktop-control` plugin says when and how that is settled). Which driver to use, and how

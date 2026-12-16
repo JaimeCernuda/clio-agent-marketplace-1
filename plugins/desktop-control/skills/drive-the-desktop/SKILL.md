@@ -112,8 +112,9 @@ which is what makes it the choice for someone who keeps working.
 
 ## When the person comes back
 
-A target rejected as stale, focus that moved to a window the agent did not open, or a
-window that moved under the agent are the signs of a person using the machine. Stop
+A target rejected as stale, focus that moved to a window the agent did not open, a
+window that moved under the agent, or text in a field that the agent did not type are the
+signs of a person using the machine. They are not errors to retry past. Stop
 sending input, read the screen again (reading changes nothing), and ask before going on:
 input sent into a window the person has moved to would land in their work. The drivers'
 own target checks are what notice this, which is why a rejection is worth more as a
