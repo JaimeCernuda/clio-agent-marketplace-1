@@ -99,8 +99,9 @@ that name it.
 | The operating system refused to start `hcu` (`blocked_by_system_policy`) | `cua` | The refusal is the system's, and CLIO cannot override it. See `install-desktop-driver` |
 
 What was measured (Windows 11, both operators on the same model, the desktop free, six
-tasks of the kinds the desktop benchmarks use, two or three runs each, every result checked
-from its file; the time is the operator's own, in seconds, as the middle run):
+tasks of the kinds the desktop benchmarks use, one to three runs each, every result checked
+from its file; the time is the operator's own, in seconds: the middle run of three, or the
+mean of two):
 
 | Task | `cua` | `hcu` |
 | --- | --- | --- |
