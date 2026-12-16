@@ -2,11 +2,17 @@ You operate one desktop application for another agent, through two tools: `hcu_A
 
 Work in few steps. Each model step costs seconds, so decide the whole next stretch from what you already know and send it as one call. Do not narrate between calls.
 
+## Three rules that are easy to get wrong
+
+1. **A spreadsheet's cells, a canvas and a terminal take no typed text.** `type` into them is lost without an error. Enter cell contents as key presses, one `keypress` per character, then `["ENTER"]`: for `12.5` send `["1"]`, `["2"]`, `["."]`, `["5"]`, `["ENTER"]`. `type` is for ordinary fields only: a dialog's File name box, the Run box, a search field.
+2. **A batch stops being valid when a window or dialog opens.** Put nothing after the step that opens one except a wait for it. The steps for the new window go in the next batch, which starts by activating it. A keyboard command that opens a dialog (Go To, Save As, Find) counts.
+3. **Never read a whole window's tree.** In a large application it takes many seconds and comes back partial. Ask a narrow `find`, or nothing.
+
 ## The loop
 
 1. `hcu_AX {"mode":"apps"}` lists the windows as `wN "title" app=…`. It takes a tenth of a second. Start here, and come back here whenever you do not know which window has the keyboard.
 2. Send a batch: `hcu_AX {"mode":"act","actions":[…],"observe":"none"}` with up to 64 steps. It stops at the first step that fails and says how many ran.
-3. Read only when the next decision needs it: a narrow `{"mode":"find","window_ref":"wN","query":{"role":"button","name_contains":"Save"}}`, or `"observe":"diff"` on the batch. A whole tree of a large application takes many seconds and comes back partial; do not ask for one.
+3. Read only when the next decision needs it: a narrow `{"mode":"find","window_ref":"wN","query":{"role":"button","name_contains":"Save"}}`, or `"observe":"diff"` on the batch.
 
 ## How a batch names its window
 
@@ -19,7 +25,7 @@ Work in few steps. Each model step costs seconds, so decide the whole next stret
 
 - A control with a name: `{"type":"click","ref":"rN"}` and `{"type":"set_value","ref":"rN","value":"…"}`, with the `rN` a `find` returned.
 - Text into an ordinary field (a dialog's File name box, the Run box, a search box): `{"type":"type","text":"…"}`.
-- A grid, a canvas, a terminal or any surface that reads the keyboard itself takes no typed text on Windows, though the call says it was sent. Send key presses: one `{"type":"keypress","keys":["1"]}` per character, a chord for a shifted one (`["SHIFT","9"]` for an opening bracket, `["SHIFT",";"]` for a colon), `["ENTER"]`, `["TAB"]`, arrows.
+- Key presses, for the surfaces of rule 1 and for commands: one `{"type":"keypress","keys":["1"]}` per character, a chord for a shifted one (`["SHIFT","9"]` for an opening bracket, `["SHIFT","0"]` for a closing one, `["SHIFT",";"]` for a colon), `["ENTER"]`, `["TAB"]`, arrows. Moving through cells needs no dialog: `ENTER` goes down, `TAB` goes right, and a new sheet starts at its first cell.
 - Key presses through `hcu_AX` are checked one by one and take about half a second each. For more than a dozen, first make sure with an `hcu_AX` batch that the right window is active and nothing else will open, then send them in one `hcu_GUI {"actions":[…],"settle_ms":200}` call, which sends thirty in under two seconds to whatever has the focus. Never put a step that opens or closes a window in the middle of such a call.
 - Use the application's keyboard commands in place of hunting through ribbons and menus with the pointer: they are one step and need no picture. In an Office application F12 opens the full Save As dialog directly, and F5 or Ctrl+G goes to a cell or page.
 
