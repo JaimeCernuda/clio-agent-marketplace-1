@@ -1,7 +1,7 @@
 ---
 name: raw-desktop-control
 title: Raw desktop control
-description: Use when a desktop step needs more than a driver's tools can express (a loop, a wait on a condition, a retry), or when no desktop driver can be installed or started on this computer. Covers the drivers' command line and Python SDK from code, and the operating system's own accessibility tools (UI Automation on Windows, AT-SPI on Linux, the Accessibility API on macOS) with a worked example that reads a window's controls and presses one.
+description: Use when a desktop step needs more than a driver's tools can express (a loop, a wait on a condition, a retry), or when the desktop driver cannot be installed or started on this computer. Covers the driver's command line from code, and the operating system's own accessibility tools (UI Automation on Windows, AT-SPI on Linux, the Accessibility API on macOS) with a worked example that reads a window's controls and presses one.
 keywords:
 - accessibility
 - uia
@@ -9,29 +9,28 @@ keywords:
 - script
 - desktop
 - command line
-- sdk
 ---
 
 # Raw desktop control
 
-The drivers' tools are the default way to act on a desktop, and they stay the default. A
+The driver's tools are the default way to act on a desktop, and they stay the default. A
 tool call is one step with a check built in. Two things sit below them for the steps a
 tool call cannot express, so the agent is never stuck behind what a tool exposes.
 
-- **Level 1, the driver from code.** The driver's command line and, for Hybrid Computer
-  Use, its Python SDK. Use them from `shell_bash` or `run_code` for loops, waits and
+- **Level 1, the driver from code.** The driver's command line and its `run_script` tool.
+  Use them for loops, waits and
   conditions: "repeat until the status reads Ready" is one script, where it would be
   dozens of tool calls each carrying a screenshot's worth of context. The driver's own
   target checks still apply, so a script that reaches for something stale is stopped the
   same way a tool call is.
-- **Level 2, the operating system's accessibility API.** The same tree the drivers read,
+- **Level 2, the operating system's accessibility API.** The same tree the driver reads,
   reached directly: UI Automation on Windows, AT-SPI on Linux, the Accessibility API on
   macOS.
 
-**The rule.** Level 2 is for a machine where no driver can be installed or started, and
-for a step neither a driver's tools nor its command line can express. The `access_reason`
-of the command says which: "no driver can run here (the system refuses its binary)" or
-"the driver's command line cannot express this wait". A driver is better when one is
+**The rule.** Level 2 is for a machine where the driver cannot be installed or started, and
+for a step neither the driver's tools nor its command line can express. The `access_reason`
+of the command says which: "the driver cannot run here (the system refuses its binary)" or
+"the driver's command line cannot express this wait". The driver is better when it is
 there, because it adds checks (stale targets, input confirmation) that a hand-written
 script must supply itself.
 
@@ -50,56 +49,6 @@ script sends real input to the desktop, the person has agreed to keep their hand
   installer page and Finish on the next.
 - Capture one window, never the whole desktop, and look at every capture.
 
-## Level 1: Hybrid Computer Use from code
-
-`computer-use` is the driver's executable (its path is what the connector's `driver`
-value holds). From a shell:
-
-- `computer-use call AX --args '{"mode":"apps"}'` runs one tool call in its own process
-  and prints what the tool returns to a model. `call GUI --args '{"actions":[{"type":"screenshot"}]}'`
-  does the same for the screen. Refs do not survive between `call` processes, and a lone
-  `call` zoom has no frame to read (send the screenshot and the zoom together with
-  `--calls`).
-- The daemon keeps refs across commands, and its shorthand commands (`apps`, `observe`,
-  `find`, `click`, `type`, `key`, `set`, `select`, `scroll`, `activate`, `close`, `wait`,
-  `act`, `gui`, `batch`) take the same arguments as the tools. `--wait` adds a wait step
-  after an action, `--json` prints the record, and the exit status says which error code
-  it was. `computer-use help cli` has the full usage; `computer-use daemon start|stop|status`
-  controls the daemon.
-
-While a daemon is serving the desktop, the connector's own `computer-use mcp` refuses
-input (and names `--attach`), though it still reads. So stop the daemon when the script
-is done: `computer-use daemon stop`.
-
-The Python SDK is `sdk/python` in the driver's release archive, so under the install
-folder. It uses only the standard library (Python 3.8 or later). Set `PYTHONPATH` to that
-folder and `HCU_BIN` to the driver's path, then `import hcu_sdk as hcu`. A short loop (the
-SDK's own `examples/` show more of the same shapes):
-
-```python
-import sys
-import hcu_sdk as hcu
-
-d = hcu.connect()
-window = next(w for w in d.apps().windows if "Import" in w.title)
-for attempt in range(30):
-    # A ref that went stale is never retried blindly: find runs again.
-    field = d.find(window.ref, role="text", limit=1).matches[0]
-    d.set_value(field.ref, sys.argv[1])
-    try:
-        d.wait({"text": "Ready", "timeout_ms": 1500}, window_ref=window.ref)
-        print(f"ready after {attempt + 1} tries")
-        break
-    except hcu.WaitTimeout:
-        continue
-else:
-    raise SystemExit("the status never read Ready")
-```
-
-Errors are classes named after the driver's error codes (`hcu.StaleRef`,
-`hcu.WaitTimeout`). After an error that says input may have been sent, read the state
-before sending more, exactly as with a tool call.
-
 ## Level 1: Cua Driver from code
 
 `cua-driver <tool> '<json>'` calls a tool once (`cua-driver list-tools` lists them,
@@ -114,7 +63,9 @@ cua-driver end_session '{"session":"run-1"}'
 ```
 
 For a loop, a branch or a retry, the driver has `run_script`: a script of JavaScript over
-its own `cua` API, run in one call with time and call limits. The driver's `WORKFLOW.md`
+its own `cua` API, run in one call with time and call limits. Measured: "type a value into
+a field until the status reads Ready" ran as one such call, 37 driver calls in 7.7 seconds,
+without taking the person's focus. The driver's `WORKFLOW.md`
 (section Script a flow) says how it is written. Foreground input needs the person's
 agreement, as everywhere.
 
