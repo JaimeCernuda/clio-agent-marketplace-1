@@ -160,8 +160,10 @@ def apply_to_scan(recipe: dict, scan: str, folder: str, runner: str | None) -> d
             handle.write(_step(recipe, "slicer_script")["code"])
         row["script"] = script
         if runner and not os.path.exists(labels_path):
+            # The command goes to the system's shell: cmd.exe does not read POSIX quoting.
+            quote = (lambda text: subprocess.list2cmdline([text])) if os.name == "nt" else shlex.quote
             command = runner.format(
-                scan=shlex.quote(scan), script=shlex.quote(script), labels=shlex.quote(labels_path)
+                scan=quote(scan), script=quote(script), labels=quote(labels_path)
             )
             done = subprocess.run(command, shell=True, capture_output=True, text=True)  # noqa: S602
             if done.returncode != 0:
