@@ -17,8 +17,8 @@ cua_operator = Subagent(
         "in a few batched calls and reports what it did with the evidence the application "
         "gave. Fast and cheap; it starts with only the task you write, so give it the "
         "goal, the exact values and file paths, what is already open, what counts as "
-        "done, and whether the person has agreed to a step in the foreground. It cannot "
-        "run shell commands or read files: check a saved file yourself."
+        "done, and whether the person has agreed to a step in the foreground. It works only on "
+        "the desktop: check a saved file yourself."
     ),
     tools=["cua_run_steps", "cua_run_script", "cua_get_window_state", "cua_launch_app"],
     # The fleet's explore role (Fleet settings) names the fast model; unset, the provider's

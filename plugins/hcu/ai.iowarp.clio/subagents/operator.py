@@ -18,8 +18,8 @@ hcu_operator = Subagent(
         "application, works its windows, dialogs and fields in a few batched calls and "
         "reports what it did with the evidence the application gave. Fast and cheap; it "
         "starts with only the task you write, so give it the goal, the exact values and "
-        "file paths, what is already open, and what counts as done. It cannot run shell "
-        "commands or read files: check a saved file yourself."
+        "file paths, what is already open, and what counts as done. It works only on the "
+        "desktop: check a saved file yourself."
     ),
     tools=["hcu_AX", "hcu_GUI"],
     # The fleet's explore role (Fleet settings) names the fast model; unset, the provider's
