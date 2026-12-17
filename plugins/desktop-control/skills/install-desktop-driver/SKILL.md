@@ -212,17 +212,13 @@ expect it. The result of the offer can be:
 - **`unattended_no_person`.** A script run cannot add a connector: say what a person has
   to do first.
 
-When the connector's server then fails to start with `blocked_by_system_policy`, the
-operating system refused to run the driver's binary, and CLIO cannot override that:
-
-- **Windows.** Smart App Control and App Control policies refuse a program that is not
-  signed by a publisher the policy trusts, before it starts, with no per-application
-  override. Cua Driver's Windows executables are signed by Cua AI, Inc.; if the policy
-  refuses them all the same, the driver cannot run on this computer. Say so in plain
-  words, and `raw-desktop-control` can still try, since it uses only what Windows itself
-  provides (a policy may limit that as well). Turning such a protection off is the
-  person's decision about their computer's security, not a step to propose.
-- **macOS.** Gatekeeper or a quarantine refusal. Report what the system said.
+When the connector's server then fails to start, its row and the tool call say why. A
+driver that is not where the connector points reads `launcher_missing` with the path: look
+for it again (step 1) and offer the connector with the path that exists. If the operating
+system itself refuses to run the driver (a policy of the computer, security software),
+report what the system said in plain words; turning such a protection off is the person's
+decision about their computer's security, not a step to propose. `raw-desktop-control` can
+still try, since it uses only what the system itself provides.
 
 ## 5. Remove the driver
 
