@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- desktop-control 1.0.0: lets CLIO operate desktop applications on this computer, with no connector and no server; requires `delegation`. `drive-the-desktop` decides the route, who has the desktop, the hand-off of the driving to the driver's operator and what counts as done; `install-desktop-driver` finds or installs Cua Driver per user from its pinned release with the person's approval, offers the connector with the driver's path, and removes it; `raw-desktop-control` covers the driver's command line from code and the operating system's own accessibility API (UI Automation helper and traps for Windows, AT-SPI for Linux, the Accessibility API for macOS).
+- cua 1.0.0: follows the `cua` (Cua Driver) connector and requires `desktop-control`. Carries the driver's whole skill pack (`cua-driver`) unchanged from `trycua/cua` tag `cua-driver-rs-v0.76.3`, pinned in `pinned-skills.json`. Defines `cua-operator`, a subagent on the fleet's fast model that carries the driver's batching rules in its prompt; the conversation's agent hands it a bounded desktop task.
+
 ### Changed
+
+- tests/static: `test_pinned_skill_copies_match_their_pin` checks every plugin that pins skills copied from another repository (`fork-skills.json` for kicad, `pinned-skills.json` for cua), replacing the kicad-only check. A pin may list the plugin's own files in the same folder under `own_files`; kicad has none and is checked as strictly as before.
 
 ## [0.11.1] - 2026-12-14
 
