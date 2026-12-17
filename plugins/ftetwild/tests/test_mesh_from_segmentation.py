@@ -182,3 +182,34 @@ def test_a_256_block_meshes(tmp_path: Path) -> None:
     assert code == 0
     assert abs(report["volume"]["difference_percent"]) < 0.5
     assert abs(report["cavities"]["in_mesh"] - truth["pore_count"]) <= 3
+
+
+def test_a_coarse_outside_keeps_every_closed_cavity_at_voxel_detail(tmp_path: Path) -> None:
+    """A whole part: the outside from a grid 4 voxels coarser, the pores unchanged."""
+
+    nrrd = pytest.importorskip("nrrd")
+    size = 96
+    z, y, x = np.mgrid[:size, :size, :size]
+    body = (x - 48) ** 2 + (y - 48) ** 2 < 40**2
+    body &= (z > 4) & (z < 92)
+    labels = np.where(body, 1, 0).astype(np.uint8)
+    centres = [(30, 40, 44), (60, 56, 50), (48, 30, 70)]
+    for cx, cy, cz in centres:
+        labels[((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= 9) & body] = 2
+    header = {"space directions": np.eye(3) * 0.005, "space origin": np.zeros(3),
+              "segments": json.dumps({"1": "material", "2": "void"})}  # fmt: skip
+    nrrd.write(str(tmp_path / "part.nrrd"), labels, header)
+
+    fine = mesher.surface_of(labels == 1, [0.005] * 3, [0.0] * 3)
+    coarse = mesher.surface_coarse_outside(labels == 1, [0.005] * 3, [0.0] * 3, 4)
+    assert coarse[2] == 3
+    assert len(coarse[1]) < len(fine[1]) / 3  # far fewer triangles to mesh from
+
+    report, code = mesher.mesh_labels(
+        tmp_path / "part.nrrd", tmp_path / "out", outside_step=4, edge_length_fac=0.08
+    )
+    assert code == 0 and report["usable"]
+    assert report["cavities"]["closed_in_labels"] == 3 and report["cavities"]["in_mesh"] == 3
+    assert abs(report["volume"]["difference_percent"]) < 3.0
+    assert report["parameters"]["outside_step_voxels"] == 4
+

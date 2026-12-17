@@ -98,6 +98,22 @@ and many small pores takes longer than its voxel count suggests. Cropping to
 the region of interest with `read-ct-volume`, or meshing a downsampled copy
 first, gives a quick look at what the full run will produce.
 
+## A whole scanned part
+
+A scan's voxel count does not say whether the part can be meshed; its surface
+does. Nearly all the triangles of a whole part are its outside at voxel
+detail, which a model of its pores does not need, and with them the mesher
+did not finish a 930-million-voxel titanium scan in six hours on forty cores.
+`--outside-step N` takes the outside from a grid N voxels coarser and keeps
+every closed cavity at voxel detail, so the whole part with all of its pores
+is one model. The report says how many cavities the labels and the mesh hold
+and the volume difference, as for any run; a void open to the outside follows
+the coarse outside and is not kept. So "too large" is a measurement, not a
+voxel count: try the whole part this way as a batch job on the site that
+holds the labels, and fall back to a block around each pore only for what the
+report shows was lost. The script prints a line on stderr as each stage ends,
+so a job that runs out of time shows how far it got.
+
 ## Where it runs
 
 On this machine for volumes that fit. When the label volume is on a cluster

@@ -19,7 +19,7 @@ solver.
     python mesh_from_segmentation.py LABELS.nrrd --out DIR [--name mesh]
         [--edge-length-fac 0.05 | --edge-length-abs MM] [--epsilon 0.001]
         [--no-optimize] [--threads 0] [--material-name material] [--void-name void]
-        [--volume-note-percent 0.5]
+        [--volume-note-percent 0.5] [--outside-step 1]
 
 The report (printed, and written as ``DIR/NAME.report.json``) compares the
 mesh with the labels: volume, closed cavities one by one, the lowest scaled
@@ -129,6 +129,49 @@ def surface_of(material, spacing, origin):
     verts, faces, _, _ = measure.marching_cubes(padded, 0.5, spacing=tuple(float(s) for s in spacing))
     verts = verts - np.asarray(spacing) + np.asarray(origin)
     return verts.astype(np.float64), faces.astype(np.int32)
+
+
+def stage(text):
+    """One line on stderr as each stage ends, so a job that is stopped shows how far it got."""
+    print("mesh_from_segmentation: " + text, file=sys.stderr, flush=True)
+
+
+def surface_coarse_outside(material, spacing, origin, step):
+    """The part's outside at a coarser grid, its closed cavities at the voxel grid.
+
+    The outside surface of a scanned part is most of the triangles (every voxel
+    step of it), and a model of the pores does not need it at voxel detail.
+    Here the outside comes from the part with its cavities filled, reduced by
+    ``step`` voxels a side, and each closed cavity is surfaced at full
+    resolution in its own box, turned inside out so the mesher reads it as a
+    hole. Voids open to the outside follow the coarse outside and are not kept.
+    Returns ``(vertices, faces, cavities surfaced)``.
+    """
+
+    from scipy import ndimage as ndi  # noqa: PLC0415
+    from skimage import measure  # noqa: PLC0415
+
+    spacing = np.asarray(spacing, dtype=np.float64)
+    origin = np.asarray(origin, dtype=np.float64)
+    filled = ndi.binary_fill_holes(material)
+    coarse = measure.block_reduce(filled, step, np.mean) >= 0.5
+    padded = np.pad(coarse, 1).astype(np.float32)
+    verts, faces, _, _ = measure.marching_cubes(padded, 0.5)
+    # A coarse voxel i covers fine voxels i*step .. i*step+step-1; its centre is between them.
+    verts = ((verts - 1.0) * step + (step - 1) / 2.0) * spacing + origin
+    all_verts, all_faces, count = [verts], [faces.astype(np.int64)], len(verts)
+    holes, found = ndi.label(filled & ~material)
+    for value, box in enumerate(ndi.find_objects(holes), start=1):
+        if box is None:
+            continue
+        grown = tuple(slice(max(s.start - 1, 0), s.stop + 1) for s in box)
+        block = np.pad(holes[grown] == value, 1).astype(np.float32)
+        v, f, _, _ = measure.marching_cubes(block, 0.5)
+        start = np.array([g.start for g in grown], dtype=np.float64)
+        all_verts.append((v - 1.0 + start) * spacing + origin)
+        all_faces.append(f[:, ::-1].astype(np.int64) + count)
+        count += len(v)
+    return np.concatenate(all_verts).astype(np.float64), np.concatenate(all_faces).astype(np.int32), found
 
 
 # ----------------------------------------------------------------- the mesh
@@ -367,8 +410,14 @@ def peak_memory_bytes():
 
         counters = Counters()
         counters.cb = ctypes.sizeof(counters)
-        handle = ctypes.windll.kernel32.GetCurrentProcess()
-        if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+        # Declared types: the process handle is pointer-sized, and an undeclared call
+        # passes it as a 32-bit int, which the system refuses on 64-bit Windows.
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype = wintypes.HANDLE
+        info = ctypes.windll.psapi.GetProcessMemoryInfo
+        info.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+        info.restype = wintypes.BOOL
+        if info(current(), ctypes.byref(counters), counters.cb):
             return int(counters.PeakWorkingSetSize)
     except (ImportError, AttributeError, OSError):
         pass
@@ -391,6 +440,7 @@ def mesh_labels(
     material_name="material",
     void_name="void",
     volume_note_percent=0.5,
+    outside_step=1,
 ):
     """Mesh one label volume; returns ``(report, exit code)``."""
 
@@ -401,9 +451,15 @@ def mesh_labels(
     if voxels == 0:
         raise ValueError("the material segment of %s is empty" % labels_path)
     label_volume_mm3 = voxels * float(np.prod(spacing))
+    stage("read %s, %d material voxels" % (labels.shape, voxels))
     cavities = closed_cavities(material, spacing, origin)
-    vertices, faces = surface_of(material, spacing, origin)
+    stage("%d closed cavities in the labels" % len(cavities))
+    if outside_step > 1:
+        vertices, faces, _ = surface_coarse_outside(material, spacing, origin, outside_step)
+    else:
+        vertices, faces = surface_of(material, spacing, origin)
     surfaced = time.perf_counter()
+    stage("surface of %d triangles in %.0f s; tetrahedralizing" % (len(faces), surfaced - started))
     points, tets = _tetrahedralize(
         vertices,
         faces,
@@ -414,6 +470,7 @@ def mesh_labels(
         num_threads=threads,
     )
     meshed = time.perf_counter()
+    stage("%d tetrahedra in %.0f s" % (len(tets), meshed - surfaced))
     points, tets = compact(np.asarray(points, dtype=np.float64), np.asarray(tets))
     tets, flipped, volumes = orient(points, tets)
     quality = scaled_jacobian(points, tets)
@@ -446,7 +503,9 @@ def mesh_labels(
             "epsilon": epsilon,
             "optimize": optimize,
             "threads": threads,
+            "outside_step_voxels": outside_step,
         },
+        "surface_triangles": int(len(faces)),
         "elements": int(len(tets)),
         "nodes": int(len(points)),
         "element_type": "C3D4",
@@ -526,6 +585,13 @@ def main(argv=None) -> int:
         default=0.5,
         help="volume difference the report marks as worth a second look",
     )
+    parser.add_argument(
+        "--outside-step",
+        type=int,
+        default=1,
+        help="take the part's outside surface from a grid this many voxels coarser, keeping "
+        "closed cavities at voxel detail (for a whole scanned part; 1 keeps every voxel step)",
+    )
     args = parser.parse_args(argv)
     try:
         report, code = mesh_labels(
@@ -540,6 +606,7 @@ def main(argv=None) -> int:
             material_name=args.material_name,
             void_name=args.void_name,
             volume_note_percent=args.volume_note_percent,
+            outside_step=max(1, args.outside_step),
         )
     except (ValueError, OSError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)

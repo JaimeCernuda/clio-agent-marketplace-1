@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ftetwild",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The fTetWild mesher for segmented volumes: turn a label volume into a tetrahedral mesh (a .vtu to look at and a flat .inp for a solver) and report how the mesh compares with the segmentation by volume, cavity count and element quality.",
   "author": {
     "name": "IoWarp Team"

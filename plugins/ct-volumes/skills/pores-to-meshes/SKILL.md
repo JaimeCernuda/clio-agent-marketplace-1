@@ -18,8 +18,10 @@ found only real pores but about one in a hundred of them, and loose settings
 found most of the void volume with four in five objects being noise. The cut
 between those is not a number to carry from one scan to the next.
 
-A high-resolution scan has hundreds of millions of voxels, so one small block
-is built per pore instead of meshing the whole part.
+Two models come out of it, and the person's question says which: the whole
+part with every accepted pore in it (`mesh-from-segmentation` with
+`--outside-step`, a batch job on the site), for a load on the part; and a
+small block round one pore at voxel detail, for the stress field at that pore.
 
 ## Inputs (none are fixed; ask for what the person has not given)
 
@@ -69,8 +71,10 @@ is built per pore instead of meshing the whole part.
    corrected segment is what gets meshed. Without it, show
    `kept_pores_gallery.png` in a view and ask which pore numbers to drop. Do
    not mesh before they have answered.
-7. Mesh each accepted block as `mesh-from-segmentation` says; the blocks carry
-   its `segments` header. Edge length near the voxel size; judge each mesh
+7. Mesh what the person asked for as `mesh-from-segmentation` says: the whole
+   part from the accepted label volume with a coarser outside, or the blocks,
+   which carry its `segments` header. A scan's voxel count is not a reason to
+   leave the whole part out; that skill says what was measured. Edge length near the voxel size; judge each mesh
    with the checks in `image-based-fe`.
 8. Final view: the gallery and a table of equivalent diameter, elements,
    volume difference against the labels, cavity match and minimum scaled
