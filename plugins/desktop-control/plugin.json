@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "desktop-control",
+  "version": "1.0.0",
+  "description": "Start here to operate a desktop application, or to install or remove the desktop driver, Cua Driver, which can work behind the person's own window. Lets CLIO open a program, read its windows, click, type and check the result, installs the driver with the person's approval, agrees with the person who has the desktop while the agent works, and goes down to the operating system's own accessibility tools when no driver can run.",
+  "author": {
+    "name": "IoWarp Team"
+  },
+  "license": "MIT",
+  "keywords": [
+    "desktop",
+    "gui",
+    "application",
+    "window",
+    "click",
+    "type",
+    "screen",
+    "automation",
+    "accessibility"
+  ],
+  "extensions": {
+    "ai.iowarp.clio": {
+      "title": "Desktop control",
+      "category": "Desktop control",
+      "requires": [
+        "delegation"
+      ]
+    }
+  }
+}
