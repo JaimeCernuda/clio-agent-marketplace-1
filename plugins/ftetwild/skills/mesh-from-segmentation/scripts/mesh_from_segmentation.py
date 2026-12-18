@@ -145,7 +145,9 @@ def surface_coarse_outside(material, spacing, origin, step):
     ``step`` voxels a side, and each closed cavity is surfaced at full
     resolution in its own box, turned inside out so the mesher reads it as a
     hole. Voids open to the outside follow the coarse outside and are not kept.
-    Returns ``(vertices, faces, cavities surfaced)``.
+    Returns ``(vertices, faces, inside)``; ``inside(points)`` says which points
+    (mm) lie in the material this surface bounds: in the coarse outside and not
+    in a cavity.
     """
 
     from scipy import ndimage as ndi  # noqa: PLC0415
@@ -171,7 +173,19 @@ def surface_coarse_outside(material, spacing, origin, step):
         all_verts.append((v - 1.0 + start) * spacing + origin)
         all_faces.append(f[:, ::-1].astype(np.int64) + count)
         count += len(v)
-    return np.concatenate(all_verts).astype(np.float64), np.concatenate(all_faces).astype(np.int32), found
+    cavity = holes > 0
+    del holes
+
+    def inside(points):
+        index = np.floor((np.asarray(points) - origin) / spacing + 0.5).astype(np.int64)
+        ok = ((index >= 0) & (index < np.array(material.shape))).all(axis=1)
+        fine = np.clip(index, 0, np.array(material.shape) - 1)
+        block = np.clip(fine // step, 0, np.array(coarse.shape) - 1)
+        in_part = coarse[block[:, 0], block[:, 1], block[:, 2]]
+        in_cavity = cavity[fine[:, 0], fine[:, 1], fine[:, 2]]
+        return ok & in_part & ~in_cavity
+
+    return np.concatenate(all_verts).astype(np.float64), np.concatenate(all_faces).astype(np.int32), inside
 
 
 # ----------------------------------------------------------------- the mesh
@@ -454,8 +468,9 @@ def mesh_labels(
     stage("read %s, %d material voxels" % (labels.shape, voxels))
     cavities = closed_cavities(material, spacing, origin)
     stage("%d closed cavities in the labels" % len(cavities))
+    inside = None
     if outside_step > 1:
-        vertices, faces, _ = surface_coarse_outside(material, spacing, origin, outside_step)
+        vertices, faces, inside = surface_coarse_outside(material, spacing, origin, outside_step)
     else:
         vertices, faces = surface_of(material, spacing, origin)
     surfaced = time.perf_counter()
@@ -468,7 +483,15 @@ def mesh_labels(
         epsilon=epsilon,
         optimize=optimize,
         num_threads=threads,
+        # With a surface of two resolutions the mesher's own inside test (a winding number
+        # over the whole soup) emptied a real part; the labels say what is material.
+        **({"disable_filtering": True} if inside is not None else {}),
     )
+    if inside is not None:
+        points, tets = np.asarray(points, dtype=np.float64), np.asarray(tets)
+        kept = inside(points[tets].mean(axis=1))
+        stage("%d of %d tetrahedra are in the material" % (int(kept.sum()), len(tets)))
+        tets = tets[kept]
     meshed = time.perf_counter()
     stage("%d tetrahedra in %.0f s" % (len(tets), meshed - surfaced))
     points, tets = compact(np.asarray(points, dtype=np.float64), np.asarray(tets))

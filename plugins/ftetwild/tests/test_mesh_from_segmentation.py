@@ -202,7 +202,9 @@ def test_a_coarse_outside_keeps_every_closed_cavity_at_voxel_detail(tmp_path: Pa
 
     fine = mesher.surface_of(labels == 1, [0.005] * 3, [0.0] * 3)
     coarse = mesher.surface_coarse_outside(labels == 1, [0.005] * 3, [0.0] * 3, 4)
-    assert coarse[2] == 3
+    inside = coarse[2]
+    probes = np.array([[44, 40, 30], [48, 48, 48], [1, 1, 1], [48, 48, 2]]) * 0.005  # [z, y, x]
+    assert inside(probes).tolist() == [False, True, False, False]  # pore, metal, air, air
     assert len(coarse[1]) < len(fine[1]) / 3  # far fewer triangles to mesh from
 
     report, code = mesher.mesh_labels(

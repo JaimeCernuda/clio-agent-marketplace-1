@@ -105,14 +105,25 @@ does. Nearly all the triangles of a whole part are its outside at voxel
 detail, which a model of its pores does not need, and with them the mesher
 did not finish a 930-million-voxel titanium scan in six hours on forty cores.
 `--outside-step N` takes the outside from a grid N voxels coarser and keeps
-every closed cavity at voxel detail, so the whole part with all of its pores
-is one model. The report says how many cavities the labels and the mesh hold
-and the volume difference, as for any run; a void open to the outside follows
-the coarse outside and is not kept. So "too large" is a measurement, not a
-voxel count: try the whole part this way as a batch job on the site that
-holds the labels, and fall back to a block around each pore only for what the
-report shows was lost. The script prints a line on stderr as each stage ends,
-so a job that runs out of time shows how far it got.
+every closed cavity at voxel detail, so the whole part with its pores is one
+model. Measured on that scan with `--outside-step 4`, `--edge-length-fac 0.03`
+and `--epsilon 0.0005` (a 4 µm tolerance at 5 µm voxels): 388,000 tetrahedra
+in 40 minutes on forty cores with 14 GB, volume within 0.2 % of the labels,
+and 1,867 of the labels' 2,494 closed cavities in the mesh. The ones lost are
+the pores about as small as the tolerance: a smaller `--epsilon` keeps more
+of them and takes longer, and the report lists every cavity that did not
+come through, with its position. A void open to the outside follows the
+coarse outside and is not kept.
+
+On this route the script decides what is inside from the labels (the centre
+of each tetrahedron against the material), not from the mesher's own test,
+which emptied that same part.
+
+So "too large" is a measurement, not a voxel count: mesh the whole part this
+way as a batch job on the site that holds the labels, and use a block round
+one pore at voxel detail for what the report shows was lost or for the stress
+field at that pore. The script prints a line on stderr as each stage ends, so
+a job that runs out of time shows how far it got.
 
 ## Where it runs
 
