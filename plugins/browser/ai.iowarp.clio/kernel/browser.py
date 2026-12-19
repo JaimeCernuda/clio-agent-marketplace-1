@@ -173,7 +173,23 @@ class Locator:
     async def press(self, key: str) -> None:
         await self._act("press", key)
 
-    async def select_option(self, value: Any) -> None:
+    async def select_option(
+        self,
+        value: Any = None,
+        *,
+        label: str | list[str] | None = None,
+        index: int | list[int] | None = None,
+    ) -> None:
+        if label is not None or index is not None:
+            spec: dict[str, Any] = {}
+            if value is not None:
+                spec["value"] = value
+            if label is not None:
+                spec["label"] = label
+            if index is not None:
+                spec["index"] = index
+            await self._act("select", spec)
+            return
         await self._act("select", value)
 
     async def check(self, **options: Any) -> None:
