@@ -17,6 +17,18 @@ The log is the study's record: the person reads the study in its Science log, fo
 each claim to the entries and calls behind it, and can export the measurements. A
 result that is only in a chat answer cannot be checked.
 
+Opening a study before the first run puts four entries on record in order — the root
+`question`, the initial `hypothesis` (`links: {question}`), the `check` entries
+(`objective` and `evidence`, `links: {serves}`) that fix what counts as meeting a target
+and trusting the answer, and the initial `experiment` (`links: {hypothesis}`) — before
+any measurement or simulation call runs (inspecting apparatus metadata or reading
+`list_studies` / `query_log` is read-only scouting, not a run). Writing checks before
+the calls their observations cite keeps `declared_after_run` false, and logging each
+run's `observation` (`from_calls`, plus `outcome: {call, field}` — `value` or
+`value.<key>` on a `run_python` return value, `stdout.<key>` on JSON stdout, or
+`exit_code` on a command) when that run lands keeps failed initial candidates on record
+alongside the revised hypothesis (`arises_from`) and fresh confirmation run that pass.
+
 ## The question and its hypotheses
 
 - **Plan and read first.** Reading `planning` and `experimental-design` alongside this
