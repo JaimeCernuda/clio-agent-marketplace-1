@@ -5,7 +5,8 @@ when: {tools: [log_entry]}
 ---
 
 What you measure and report is kept as a study in the science log, opened before the
-first run — for one small measurement as much as for a long campaign (`run-a-study`).
-A light study is just a few `log_entry` calls in the conversation, not a heavy
-workflow; logging its question, hypothesis, checks and experiment before measuring is
-what keeps `declared_after_run` false and lets the person check or build on every run.
+first run — for one small measurement as much as for a long campaign. A light study is
+just `log_entry` calls in the conversation rather than a workflow, and loading the
+`run-a-study` skill before opening it brings in how `objective` and `evidence` checks,
+pre-run declaration (`declared_after_run: false`), per-run observations with `outcome`,
+and revised hypotheses (`arises_from`) work together.
