@@ -34,9 +34,12 @@ app reads as a finished result, for any subject.
   result.
 - **Separate views go in tabs**, `mo.ui.tabs({"Name": content, ...})`, and secondary
   notes, derivations or provenance details fold cleanly into `mo.accordion({"Method":
-  ...})` so the main surface stays focused. A comparison goes in columns,
-  `mo.hstack([left, right], widths="equal", wrap=True)`, with matching headings so the
-  eye can go across; `mo.vstack` stacks rows inside a column.
+  ...})` so the main surface stays focused. Compact cards or narrow figures compare in
+  wrapped columns, `mo.hstack([left, right], wrap=True)`, with matching headings so the
+  eye can go across; omit `widths="equal"` when `wrap=True` matters because marimo's
+  `flex: 1` (`flex-basis: 0%`) wrapper stops CSS flex-wrap from breaking wide children
+  onto a new row, and stack wide tables or multi-column grids vertically with `mo.vstack`
+  so nothing spills past a narrow Browser panel.
 - **Each number says where it came from**: `mo.stat(value=..., label=..., caption=...)`
   cards in a wrapped `mo.hstack` give key figures a scannable headline while the caption
   says whether each was computed when the app opened or a control moved, or read from a
