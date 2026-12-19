@@ -1,7 +1,7 @@
 ---
 name: build-marimo-app
 title: Build a marimo app
-description: Use to lay a marimo notebook out as an app the person reads and operates - controls in a sidebar, views in tabs, results that say where they came from - to show work that takes minutes or hours as a stored result the app follows live, and to turn the app into a web page the person can put on a site or send, which runs in the reader's browser without CLIO.
+description: Use to lay a marimo notebook out as an app the person reads and operates - controls with what they drive, views in tabs, results that say where they came from - to show work that takes minutes or hours as a stored result the app follows live, and to turn the app into a web page the person can put on a site or send, which runs in the reader's browser without CLIO.
 keywords:
 - marimo
 - app
@@ -25,39 +25,75 @@ app reads as a finished result, for any subject.
 
 ## Layout
 
-- **Controls go in the sidebar**, `mo.sidebar([...])`, grouped under the name of what
-  they drive. A person looking at a figure called "Fitted decay" finds its controls
-  under "Fitted decay", so the group's heading and the figure's heading are the same
-  words. On a narrow screen marimo folds the sidebar behind a button, which keeps the
-  figure usable on a phone.
-- **Separate views go in tabs**, `mo.ui.tabs({"Name": content, ...})`. A comparison goes
-  in two columns, `mo.hstack([left, right], widths="equal")`, with matching headings so
-  the eye can go across. `mo.vstack` stacks rows inside a column.
-- **Each number says where it came from**: computed when the app opened or a control
-  moved, or read from a stored result, and for a stored result when it was produced. A
-  short line under the number carries it ("computed now from 600 readings", "stored
+- **Controls sit with what they drive**, in a compact row above the figure or number
+  (`mo.hstack([...], wrap=True)`), under the same heading so a person looking at "Fitted
+  decay" finds its controls right there and sees the result change as they choose.
+  `mo.sidebar([...])` docks only above `1024 px`; inside CLIO's side-panel Browser tab
+  (and on a phone) marimo folds it into a modal sheet that covers the figure while open,
+  so it fits navigation or secondary settings rather than controls watched against a
+  result.
+- **Separate views go in tabs**, `mo.ui.tabs({"Name": content, ...})`, and secondary
+  notes, derivations or provenance details fold cleanly into `mo.accordion({"Method":
+  ...})` so the main surface stays focused. A comparison goes in columns,
+  `mo.hstack([left, right], widths="equal", wrap=True)`, with matching headings so the
+  eye can go across; `mo.vstack` stacks rows inside a column.
+- **Each number says where it came from**: `mo.stat(value=..., label=..., caption=...)`
+  cards in a wrapped `mo.hstack` give key figures a scannable headline while the caption
+  says whether each was computed when the app opened or a control moved, or read from a
+  stored result with the time it was produced ("computed now from 600 readings", "stored
   result, produced 14:02 on 3 May").
 - **Text is short** and says what the person is looking at and what moving a control
-  does. The app's title is the notebook's: `marimo.App(app_title="...")`.
+  does. `marimo.App(width="medium", app_title="...")` (or `width="full"` for wide
+  multi-panel exploration) gives side-by-side figures room instead of squeezing them into
+  a narrow prose column.
 - **No code is shown.** An app does not send its code to the page. A person who wants
   the code gets the same notebook opened for pairing.
 - A cell displays its last expression. A control is defined in one cell and its
   `.value` read in another, which is the cell that reruns when the person moves it.
 
+## Letting the person explore
+
+A single static chart answers one slice; marimo's reactive graph lets the person ask the
+next question themselves by touching the data directly. Reach for what fits the dataset
+and question:
+
+- **Linked selection** turns a figure or table into the filter for the rest of the app.
+  Wrapping an Altair chart with an interval or point selection in
+  `chart = mo.ui.altair_chart(spec)` exposes the brushed rows as `chart.value` (a
+  DataFrame) for downstream histograms, fits, or detail views; wrapping a table in
+  `table = mo.ui.table(df, selection="multi")` exposes picked rows as `table.value` so
+  clicking outliers or regimes inspects them in context. When nothing is brushed yet,
+  showing the full filtered set (with a short note saying whether the view reflects all
+  rows or the current selection) avoids blank panels on open.
+- **Interactive filtering** over many variables fits `mo.ui.dataframe(df)`, which gives
+  the person ad-hoc column filters, grouping and transforms without cluttering the page
+  with a slider for every column, alongside focused controls for the main scientific
+  parameters.
+- **SQL cells over DuckDB** (`mo.sql(f"SELECT ... FROM df WHERE ...")`) express joins,
+  regime rollups, quantiles and window aggregates directly over workspace DataFrames,
+  Parquet or CSV files and return a DataFrame that feeds charts and tables reactively.
+- **Caching and gated steps** keep interactive exploration snappy: `@mo.cache` memoizes
+  pure data preparation or repeated model evaluations across slider moves, while
+  `mo.ui.form` (`.form(submit_button_label="...")` around a dictionary/markdown batch of
+  inputs) or `mo.ui.run_button` lets the person adjust several expensive parameters
+  together before triggering a refit, with `mo.status.progress_bar` showing progress
+  while a multi-step cell runs.
+
 ## Review it as the person sees it
 
-The app is done when it has been looked at, at the width of a desktop and of a phone.
-`await page.screenshot(full_page=True, width=1440)` lays the page out at a desktop's
-width for the shot and `width=390` at a phone's; without `width` the shot is at the size
-the person has the Browser tab. The screenshot
-method is the one `use-marimo` gives: scroll the output into view, screenshot it, read
-it with `view_image`. Things a screenshot shows that the code does not: a control
-whose label is cut off, a chart with no axis title, two figures whose headings do not
-match their controls, a place left empty by a cell that failed. Where the `visuals`
-plugin is present, `review-visual-presentation` applies to the screenshots.
+The app is done when it has been looked at at the Browser tab's own width (no `width`),
+at a wide desktop's (`width=1440`), and at a phone's (`width=390`). Without `width`,
+`await page.screenshot(full_page=True)` shows the side-panel width the person actually
+has open; `width=1440` and `width=390` lay the page out for a wide window and a phone.
+The screenshot method is the one `use-marimo` gives: scroll the output into view,
+screenshot it, read it with `view_image`. Things a screenshot shows that the code does
+not: a control that covers or pushes away the result it drives, a label that is cut off,
+a chart with no axis title, headings that do not match their controls, or a place left
+empty by a cell that failed. Where the `visuals` plugin is present,
+`review-visual-presentation` applies to the screenshots.
 
-Operating one control and reading the screenshot again shows that the figure and the
-numbers follow it.
+Operating one control at the Browser tab's width and reading the screenshot again shows
+that the control and the updated figure and numbers stay visible together.
 
 ## Slow cells: a task writes, the app reads
 
@@ -69,7 +105,10 @@ that file:
 - **The task** is whatever fits the computation: a background `run_python`, a
   background shell command, or a relay run on another machine. It writes the result with
   the time it was produced, to a temporary name that is then renamed over the result
-  file (`os.replace`), so the app reads a whole result and not half of one.
+  file (`os.replace`), so the app reads a whole result and not half of one; if the task
+  also writes progress while running, it carries any previous finished result forward in
+  the file (or writes progress to a separate file) so the last result does not disappear
+  mid-run.
 - **The result file** sits in `public/` beside the notebook when the app may be
   exported, since that is the folder an export carries (see Export).
 - **The notebook** watches the file with `mo.watch.file`, so the cell that reads it
@@ -115,8 +154,9 @@ a judgement about this notebook, its data and the person's patience, made each t
 
 Inside CLIO an app always runs on a live kernel. An export is for a reader who does not
 have CLIO: it runs the notebook in their browser on WebAssembly (Pyodide), with no
-server. Two forms, run with the same `"$CLIO_UV" run --no-project --python
-"$CLIO_PYTHON" --with "marimo>=0.21.1"` prefix as the server:
+server. Two forms, run with the same `XDG_CONFIG_HOME="$MARIMO_XDG" "$CLIO_UV" run
+--no-project --python "$CLIO_PYTHON" --with "marimo>=0.21.1"` prefix as the server so
+the exported page carries CLIO's theme CSS too:
 
 | Form | Command | The reader needs |
 | --- | --- | --- |

@@ -53,14 +53,32 @@ with a live kernel on CLIO's Python, started the same way.
   authentication for discovery or binds every interface for WSL: without a token, other
   accounts on this computer can run code as the person, and binding beyond loopback opens
   the kernel to the network.
-- **The server** runs in the background with `shell_bash` and `background=true`, bound to
-  this computer only, on a free port, with that file as `TOKEN_FILE`. `MODE` is `edit`
-  for pairing and `run` for an app:
+- **CLIO's theme.** CLIO publishes its resolved colors, fonts and light/dark mode at
+  `CLIO_THEME_FILE`. `scripts/clio_marimo_theme.py` in this skill's folder turns that
+  file into a `marimo/marimo.toml` (`[display] theme = "system"`, `custom_css`) and
+  `marimo/clio-theme.css` inside a scratch `XDG_CONFIG_HOME`, and prints that directory:
 
   ```bash
-  "$CLIO_UV" run --no-project --python "$CLIO_PYTHON" --with "marimo>=0.21.1" \
-    marimo MODE NOTEBOOK.py --headless --host 127.0.0.1 -p PORT \
-    --token-password-file TOKEN_FILE
+  MARIMO_XDG=$("$CLIO_PYTHON" /path/to/use-marimo/scripts/clio_marimo_theme.py)
+  ```
+
+  Passing `XDG_CONFIG_HOME="$MARIMO_XDG"` on `marimo edit`, `marimo run` and
+  `marimo export html-wasm` opens the notebook or app in CLIO's colors, typefaces and
+  current light or dark mode instead of marimo's defaults, without leaving a
+  `.marimo.toml` in the workspace. Because the stylesheet carries both the light and dark
+  variants under `theme = "system"`, switching CLIO between Light and Dark flips an open
+  marimo page live in place without reloading or losing cell state; switching to a
+  different palette family (such as Cool/Neutral) updates `CLIO_THEME_FILE` and reaches
+  marimo after re-running `clio_marimo_theme.py` and reloading the page, since marimo
+  inlines `custom_css` into `<head>` when the page loads.
+- **The server** runs in the background with `shell_bash` and `background=true`, bound to
+  this computer only, on a free port, with that file as `TOKEN_FILE` and
+  `XDG_CONFIG_HOME="$MARIMO_XDG"`. `MODE` is `edit` for pairing and `run` for an app:
+
+  ```bash
+  XDG_CONFIG_HOME="$MARIMO_XDG" "$CLIO_UV" run --no-project --python "$CLIO_PYTHON" \
+    --with "marimo>=0.21.1" marimo MODE NOTEBOOK.py --headless --host 127.0.0.1 \
+    -p PORT --token-password-file TOKEN_FILE
   ```
 
   Pairing adds `--skip-update-check`. An app adds `--watch`, which reloads the app when
