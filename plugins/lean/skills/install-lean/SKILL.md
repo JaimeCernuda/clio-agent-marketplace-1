@@ -18,15 +18,15 @@ Use this skill when a Lean connector tool reports that `lake` or the Lean langua
 
 ## 0. Check the machine and project first
 
-The Lean connector (`lean-lsp-mcp`) starts and exposes its tools even when Lean is not installed yet; on a machine without Lean, the first project tool call reports that it could not launch the Lean language server (`lake`).
+The Lean connector (`lean-lsp-mcp`) starts and exposes its tools even when Lean is not installed yet; before a project exists it reports `"No valid Lean project path found"`, and when a project exists without `lake` it reports that it could not launch `lake`.
 
-Check what is already present before installing anything:
+Check only the standard toolchain locations and the target project before installing anything (avoid crawling unrelated parent directories, which can time out or pick up unrelated folders):
 
 - Look for `elan`, `lean`, and `lake` on `PATH`, in `$ELAN_HOME/bin` when `ELAN_HOME` is set, and in `~/.elan/bin` (`%USERPROFILE%\.elan\bin` on Windows).
 - Check whether `<workspace>/lean/` (with `lean-toolchain`, a lakefile, and `.lake/build`) or a configured `lean_project` is already built; when both `lake` and the built project are already there (for instance in a later conversation), setup is already done and nothing needs to be installed or fetched again.
 - Also check whether `rg` (`ripgrep`) is on `PATH`, since `lean_local_search` relies on it for fast local declaration search.
 
-**Existing Lean project.** If the person already has or names an existing Lean project folder (a folder containing `lean-toolchain` and either `lakefile.toml` or `lakefile.lean`), point the Lean connector's **Lean project folder** (`lean_project`) at it:
+**Existing Lean project.** If the person already has or names an existing Lean project folder (a folder containing `lean-toolchain` and either `lakefile.toml` or `lakefile.lean`), load `set_connector_value` with `search_tools` if needed and point the Lean connector's **Lean project folder** (`lean_project`) at it:
 
 ```text
 set_connector_value(connector="lean", key="lean_project", value="<folder>")
@@ -36,7 +36,7 @@ An existing project's own `lean-toolchain` and lakefile govern its build: `elan`
 
 ## 1. Ask before installing
 
-When `elan`, `lean`, or `lake` is not found on the machine, ask the person with `ask_user` before installing anything. Offer clear choices:
+When `elan`, `lean`, or `lake` is not found in those locations, installing is the person's decision: call `ask_user` right away and wait on its returned `Question` handle with `wait_tasks` so the person gets a choice card and the turn continues as soon as they answer (stopping with a plain-text offer leaves no card to answer and drops the proof mid-request). Offer clear choices:
 
 - **Install Lean now**
 - **I'll install it myself**
@@ -66,22 +66,24 @@ Install `elan` per user, non-interactively, with no default toolchain so each pr
   Download `https://elan.lean-lang.org/elan-init.ps1` to a scratch file and run it non-interactively:
 
   ```powershell
+  Invoke-WebRequest https://elan.lean-lang.org/elan-init.ps1 -OutFile $installer
   & $installer -NoPrompt 1 -DefaultToolchain none
   ```
 
-  Add `-NoModifyPath 1` when `$env:ELAN_HOME` is set so the user registry `PATH` is not modified.
+  Add `-NoModifyPath 1` when `$env:ELAN_HOME` is set so the user registry `PATH` is not modified. Prepend `elan`'s `bin` folder (`"$env:ELAN_HOME\bin"` when set, else `"$env:USERPROFILE\.elan\bin"`) to `$env:PATH` in setup shell calls if the shell has not picked it up yet.
 
-**Sandbox folder access.** `elan` writes to `$ELAN_HOME` (or `~/.elan`), and Mathlib's cache tool writes archives under `$XDG_CACHE_HOME/mathlib` (or `~/.cache/mathlib`), both outside the workspace. If `shell_bash` reports a sandbox write block on those folders, retry `shell_bash` with `access_paths` naming the needed folder(s) so CLIO presents its folder-access card to the person.
+**Sandbox folder access.** `elan` writes to `$ELAN_HOME` (or `~/.elan`), and Mathlib's cache tool writes archives under `$MATHLIB_CACHE_DIR` or `$XDG_CACHE_HOME/mathlib` (default `~/.cache/mathlib`), outside the workspace. If `shell_bash` reports a sandbox write block on those folders, retry `shell_bash` with `access_paths` naming the needed folder(s) so CLIO presents its folder-access card to the person.
 
 ## 3. Create the workspace `lean/` project
 
 When no existing Lean project is being used and `<workspace>/lean/` does not exist yet, create a Mathlib project in `<workspace>/lean/` with `elan`'s `bin` directory on `PATH`:
 
-1. Create `<workspace>/lean/` and initialize a Mathlib package named `Proofs` inside it (`lean` itself is reserved by Lake for Lean's compiler library `import Lean`, so initializing `Proofs` inside `lean/` keeps the folder at `<workspace>/lean/` while giving your modules the `Proofs` namespace):
+1. Create `<workspace>/lean/`, seed `lean-toolchain` from Mathlib's current toolchain so `elan` fetches that exact Lean version without needing a global default, and initialize a Mathlib package named `Proofs` inside `lean/` (`lean` itself is reserved by Lake for Lean's compiler library `import Lean`, so initializing `Proofs` inside `lean/` keeps the folder at `<workspace>/lean/` while giving your modules the `Proofs` namespace):
 
    ```sh
    mkdir -p lean && cd lean
-   lake +leanprover-community/mathlib4:lean-toolchain init Proofs math
+   curl -fsSL https://raw.githubusercontent.com/leanprover-community/mathlib4/master/lean-toolchain -o lean-toolchain
+   lake init Proofs math
    ```
 
    On Windows PowerShell:
@@ -89,12 +91,11 @@ When no existing Lean project is being used and `<workspace>/lean/` does not exi
    ```powershell
    New-Item -ItemType Directory -Force lean | Out-Null
    Set-Location lean
-   lake +leanprover-community/mathlib4:lean-toolchain init Proofs math
+   Invoke-WebRequest https://raw.githubusercontent.com/leanprover-community/mathlib4/master/lean-toolchain -OutFile lean-toolchain
+   lake init Proofs math
    ```
 
-   If `elan` has no toolchain cached yet and `lake` asks for one first, run `elan toolchain install leanprover-community/mathlib4:lean-toolchain` (or install the version string from `https://raw.githubusercontent.com/leanprover-community/mathlib4/master/lean-toolchain`) and then run `lake init Proofs math`.
-
-2. Inside `<workspace>/lean/`, run `lake exe cache get` followed by `lake build` as a **background shell task** (`shell_bash` in background mode). Tell the person that fetching Mathlib's prebuilt cache takes a few minutes on the first setup, and wait on the background task. Running `lake exe cache get` before `lake build` fetches prebuilt `.olean` files so Mathlib is not compiled locally (building Mathlib from source takes hours and heavy memory).
+2. Inside `<workspace>/lean/`, run `lake update`, `lake exe cache get`, and `lake build` as a **background shell task** (`shell_bash` in background mode). Tell the person that fetching Mathlib and its prebuilt `.olean` cache takes a few minutes on the first setup, and wait on the background task (`wait_tasks`). `lake update` resolves `lake-manifest.json` and clones Mathlib's package metadata, and running `lake exe cache get` before `lake build` ensures prebuilt `.olean` files are unpacked so Mathlib is not compiled locally (building Mathlib from source takes hours and heavy memory).
 
 3. With `lean_project` left empty, `lean-lsp-mcp` detects `<workspace>/lean/` from any file path inside it; you can also pin it for this conversation with `set_connector_value(connector="lean", key="lean_project", value="<workspace>/lean")`.
 
