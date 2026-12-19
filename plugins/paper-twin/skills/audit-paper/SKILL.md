@@ -39,6 +39,13 @@ for each of the four passes: `Mathematics`, `Agreement with itself`, `Data` and
 
 ## Candidates before tests
 
+When `twins/<slug>/paper/pages/` is not already present (for example when auditing a
+paper alone without `build-paper-twin`), render the source PDF pages there first with
+`build-paper-twin`'s `render_pdf_pages.py` so the read-only `explore` candidate finder
+can visually inspect figure legends, axes and tables with `view_image` alongside the
+text layer — prose often rounds or summarizes numbers stated inside figure legends or
+tables.
+
 Start each pass with a read-only `explore` child (`spawn_agent_task` targeting
 `explore`) that lists every testable candidate in the paper and pins each one to its
 location (section, equation, table, figure or reference number, and page).
@@ -64,9 +71,12 @@ well.
 ### 2. Agreement with itself
 
 Test quantities that appear more than once (abstract, body text, tables, figure
-captions), totals and percentages against their table entries, and reported test
-statistics against the summary values they come from. Decide candidates by recomputing
-directly from the paper's own reported numbers.
+captions, legends and axes read visually from `paper/pages/`), totals and percentages
+against their table entries, and reported test statistics against the summary values
+they come from. Because prose often rounds or summarizes numbers stated inside figure
+legends or tables, comparing those visual sources with the text catches discrepancies
+that text extraction alone misses. Decide candidates by recomputing directly from the
+paper's own reported numbers.
 
 ### 3. Data
 
@@ -74,17 +84,18 @@ Where the paper deposits source data, recompute reported summary values and plot
 points directly from the deposited files.
 
 For numeric columns presented as measurements, run the generator test script shipped
-with this skill (on PowerShell, use `& $env:CLIO_UV` and `$env:CLIO_PYTHON`):
+with this skill via `uv run --script` so `uv` resolves its inline `# /// script`
+dependencies cleanly (on PowerShell, use `& $env:CLIO_UV run --script ...`):
 
 ```bash
-"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/generator_test.py" --list
+"$CLIO_UV" run --script "SKILL_ROOT/scripts/generator_test.py" --list
 ```
 
 Show the person the suggested generators, seeds and transforms (`ask_user`) before
 running the search, then pass their selection explicitly:
 
 ```bash
-"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/generator_test.py" \
+"$CLIO_UV" run --script "SKILL_ROOT/scripts/generator_test.py" \
   --values DATA.csv --column NAME \
   --generators numpy.legacy.normal,numpy.generator.normal \
   --seeds 0..100,1234 --transforms affine --out RESULT.json
@@ -105,7 +116,7 @@ the per-entry candidate records to JSON and decide agreement with the shipped co
 script:
 
 ```bash
-"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/compare_references.py" \
+"$CLIO_UV" run --script "SKILL_ROOT/scripts/compare_references.py" \
   --entries ENTRIES.json --records RECORDS.json \
   --fields title,authors,year,venue --out RESULT.json
 ```
@@ -136,7 +147,7 @@ After writing `findings.parquet`, generate `twins/<slug>/paper/annotated.pdf` wi
 highlight at each finding's location carrying its neutral text:
 
 ```bash
-"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/annotate_pdf.py" \
+"$CLIO_UV" run --script "SKILL_ROOT/scripts/annotate_pdf.py" \
   --pdf twins/<slug>/paper/<file>.pdf \
   --findings twins/<slug>/findings.parquet \
   --out twins/<slug>/paper/annotated.pdf

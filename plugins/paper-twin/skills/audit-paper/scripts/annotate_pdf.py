@@ -207,18 +207,47 @@ def _location_queries(location: str, anchor_text: str) -> list[str]:
     return queries
 
 
+def _match_printed_page(
+    page_num: int, pages: Sequence[_PageIndex], queries: Sequence[str]
+) -> int | None:
+    token_re = re.compile(rf"\b{re.escape(str(page_num))}\b")
+    candidates = [idx for idx, page in enumerate(pages) if token_re.search(page.full_norm)]
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        first_hit: int | None = None
+        for query in queries:
+            needle = _normalize(query)
+            if len(needle) < 3:
+                continue
+            hits = [idx for idx in candidates if needle in pages[idx].full_norm]
+            if len(hits) == 1:
+                return hits[0]
+            if hits and first_hit is None:
+                first_hit = hits[0]
+        if first_hit is not None:
+            return first_hit
+    return None
+
+
 def _resolve_page(
     finding: Mapping[str, Any], pages: Sequence[_PageIndex], queries: Sequence[str]
 ) -> int:
     num_pages = len(pages)
     if num_pages == 0:
         return 0
+    explicit_page_num: int | None = None
     explicit = finding.get("page")
     if explicit is not None and not isinstance(explicit, bool):
         try:
             page_num = int(explicit)
             if 1 <= page_num <= num_pages:
                 return page_num - 1
+            if page_num > num_pages:
+                explicit_page_num = page_num
+                matched_idx = _match_printed_page(page_num, pages, queries)
+                if matched_idx is not None:
+                    return matched_idx
         except (TypeError, ValueError):
             pass
 
@@ -228,6 +257,10 @@ def _resolve_page(
         page_num = int(match.group(1))
         if 1 <= page_num <= num_pages:
             return page_num - 1
+        if page_num > num_pages and page_num != explicit_page_num:
+            matched_idx = _match_printed_page(page_num, pages, queries)
+            if matched_idx is not None:
+                return matched_idx
 
     for query in queries:
         needle = _normalize(query)

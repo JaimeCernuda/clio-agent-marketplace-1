@@ -26,6 +26,7 @@ workspace and can be exported cleanly:
 | Path | Holds |
 | --- | --- |
 | `paper/` | The source PDF, figures cut from it when the licence allows, and `annotated.pdf` |
+| `paper/pages/` | Rendered page PNGs for local visual reading (kept out of `public/`; figures are cut for display only when the paper's licence permits reuse) |
 | `claims.parquet` | Quantitative claims extracted by the claims reader |
 | `findings.parquet` | Audit findings produced by `audit-paper` |
 | `assumptions.parquet` | Every unstated parameter, condition or derivation the rebuild supplies |
@@ -64,21 +65,47 @@ every recomputed value traces back to the calls that produced it:
 
 ## Two separate readers
 
+Before spawning the readers, render the source PDF pages into `twins/<slug>/paper/pages/`
+(on PowerShell, use `& $env:CLIO_UV run --script ...`):
+
+```bash
+"$CLIO_UV" run --script "SKILL_ROOT/scripts/render_pdf_pages.py" \
+  --pdf twins/<slug>/paper/<file>.pdf \
+  --out-dir twins/<slug>/paper/pages
+```
+
+Rendering the pages first matters because read-only `explore` children cannot write
+rendered images themselves and some vision models lack native `view_pdf`, while PDF text
+extraction misses quantities, scaling factors, legends, axis labels and table bodies
+drawn inside vector or raster graphics.
+
 Extract what the paper claims and how the paper describes its method in two independent
 read-only `explore` children (`spawn_agent_task` targeting `explore`) so rebuild scripts
-are written from the method alone rather than steered toward target numbers.
+are written from the method alone rather than steered toward target numbers. Have both
+readers use only the workspace copy in `twins/<slug>/paper/` (extracted text plus
+`view_image` on `paper/pages/`, or `view_pdf` when available) rather than searching
+external web sources, which can stall a read-only child or leak outside summaries into
+the method reader.
 
-- **Claims reader**: reads the paper and returns every quantitative claim pinned to its
-  location (section, figure, table, page), quantity, value, unit, any stated
-  uncertainty, and whether the paper measured it, computed it, or quotes it from
+Inspecting figure legends, annotations, captions and tables visually alongside the text
+layer helps both readers: where a figure legend, annotation or table states underlying
+factors, rates or inputs that the prose summarizes or rounds, the claims reader records
+the prose claims, the method reader records the figure or table's stated inputs and
+conversion relation (still keeping reported target claim values out of its method
+report), and the twin recomputes those prose values and plots the corresponding panel
+rather than treating the figure as uncomputable context.
+
+- **Claims reader**: reads the workspace copy and returns every quantitative claim
+  pinned to its location (section, figure, table, page), quantity, value, unit, any
+  stated uncertainty, and whether the paper measured it, computed it, or quotes it from
   elsewhere. Drop any claim that cannot be pinned to a place in the paper rather than
   keeping it on trust. Write the pinned claims to `twins/<slug>/claims.parquet`.
-- **Method reader**: reads the paper separately for how each result was obtained —
-  equations, parameters and their stated values, domain, grid, discretization and setup,
-  experimental or numerical procedure (step counts, perturbation sizes, ensemble counts,
-  front-crossing or observable definitions), and what the paper leaves unstated. Do not
-  show `claims.parquet` to this reader, and keep reported target claim values out of its
-  method report.
+- **Method reader**: reads the workspace copy separately for how each result was
+  obtained — equations, parameters and their stated values, figure/table inputs and
+  conversion relations, domain, grid, discretization and setup, experimental or
+  numerical procedure (step counts, perturbation sizes, ensemble counts, front-crossing
+  or observable definitions), and what the paper leaves unstated. Keep `claims.parquet`
+  and reported target claim values out of this reader's input and report.
 
 ## Checks before any rebuild call
 
@@ -151,10 +178,12 @@ report nor the rebuild scripts contain the reported values of the claims they co
   conclusion's `unvalidated` lines.
 - **Refreshing `checks.parquet`**: whenever checks are declared or gain outcomes, write
   `twins/<slug>/checks.parquet` (and copy to `public/checks.parquet` before export) from
-  `query_log(filter={"type": "check"})` merged with `claims.parquet` and `results/`.
-  Include `statement`, `role`, `state` (from `derived.state`), `runs` (from
+  `query_log(filter={"type": "check"})` merged with each check's deciding observation in
+  `query_log`, `claims.parquet` and `results/`. Include `check_id`, `observation_id`,
+  `from_calls`, `statement`, `role`, `state` (from `derived.state`), `runs` (from
   `derived.runs`), `declared_after_run`, `location`, `quantity`, `reported_value`,
-  `recomputed_value`, `difference` and `basis`.
+  `recomputed_value`, `difference` and `basis` so every recomputed value traces directly
+  to its science log observation and producing calls.
 
 ## The five-view marimo app
 
@@ -190,7 +219,7 @@ heading they drive so headings match across the sidebar and the Paper twin view:
 | View | Content |
 | --- | --- |
 | **Paper twin** | Headline numbers recomputed on open beside the paper's reported values, noting any stored-run input and its timestamp. Below, section by section: the paper on the left (text and cut figures with attribution when licence permits, or citation and captions when restricted) and the computed panel with the names of the controls that drive it on the right — or the reason a panel was not rebuilt or is still running |
-| **Validation** | Checked claims from `checks.parquet` (location, reported value, recomputed value, difference, state, role — showing `objective (used to fit)` when fitted — and run count), followed by quoted claims not checked and the conclusion's `unvalidated` lines |
+| **Validation** | Checked claims from `checks.parquet` (location, reported value, recomputed value, difference, state, role — showing `objective (used to fit)` when fitted — run count, `observation_id` and `from_calls` so every recomputed value leads directly to its science log observation and the call(s) that produced it), followed by quoted claims not checked and the conclusion's `unvalidated` lines |
 | **Assumptions** | Every row of `assumptions.parquet`: parameter, value taken, reason, what depends on it, and whether it was fitted (with the claim it was fitted to) |
 | **Findings** | Counts of candidates tested and held by audit pass, followed by each row of `findings.parquet` (location, pass, what was tested, result, class and observation id), with `reading` rows explicitly marked as the agent's judgement |
 | **Guide** | What a twin is and is not (tests whether reported numbers follow from the described method; does not certify the paper), how to read the views, which numbers are computed on open vs read from stored runs with their timestamps, what a finding is and is not (a reason to ask the authors; generated data has ordinary uses; only the authors' records settle how a result arose), and the paper's full citation and licence |
