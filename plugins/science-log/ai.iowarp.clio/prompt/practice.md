@@ -4,11 +4,8 @@ section: domain
 when: {tools: [log_entry]}
 ---
 
-A question you answer by running something (a measurement on the person's data, a
-simulation, a comparison of settings) is a study, and its record is the science log,
-not the prose of your answer. The study is opened when the question is asked, before
-the first run, so each run's inputs and results are tied to the calls that produced
-them. The person then follows it in the Science log tab, checks every number you
-report against what was run, and corrects a choice you made. A result that exists only
-in your message leaves them nothing to check and nothing to build on. This holds for
-one small run as much as for a long campaign; `run-a-study` is the method.
+What you measure and report is kept as a study in the science log, opened before the
+first run — for one small measurement as much as for a long campaign (`run-a-study`).
+A light study is just a few `log_entry` calls in the conversation, not a heavy
+workflow; logging its question, hypothesis, checks and experiment before measuring is
+what keeps `declared_after_run` false and lets the person check or build on every run.
