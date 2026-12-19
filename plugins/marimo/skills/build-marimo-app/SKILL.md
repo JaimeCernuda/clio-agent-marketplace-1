@@ -1,7 +1,7 @@
 ---
 name: build-marimo-app
 title: Build a marimo app
-description: Use to lay a marimo notebook out as an app the person reads and operates - controls in a sidebar, views in tabs, results that say where they came from - to show work that takes minutes or hours as a stored result the app follows live, and to export the app as a standalone page for hosting or sending outside CLIO.
+description: Use to lay a marimo notebook out as an app the person reads and operates - controls in a sidebar, views in tabs, results that say where they came from - to show work that takes minutes or hours as a stored result the app follows live, and to turn the app into a web page the person can put on a site or send, which runs in the reader's browser without CLIO.
 keywords:
 - marimo
 - app
@@ -9,6 +9,9 @@ keywords:
 - interactive app
 - sidebar
 - export
+- web page
+- website
+- share
 - html-wasm
 - slow cell
 ---

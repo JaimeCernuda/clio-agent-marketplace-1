@@ -26,7 +26,8 @@ person reads. The same `.py` file opens two ways.
 - **As an app** (`marimo run`) hides the code and shows only what the cells display:
   controls, charts and text. It fits a result the person will read and operate, when
   they asked for an app, a dashboard or something to explore, not for a notebook to
-  work in. `build-marimo-app` covers laying a notebook out so it reads well this way.
+  work in. `build-marimo-app` covers laying a notebook out so it reads well this way,
+  and exporting the app as a web page to host or send, which runs without CLIO.
 
 Both open the one file; there is no second copy for presentation. Both run a server
 with a live kernel on CLIO's Python, started the same way.
