@@ -1,7 +1,7 @@
 ---
 name: install-lean
 title: Install Lean and set up a project
-description: Find an existing Lean 4 toolchain and project or install elan with the person's consent, create a workspace Mathlib project with prebuilt cache files, and add optional Lean libraries on request.
+description: Use before Lean work when no Lean 4 toolchain or workspace project is ready yet, or when connecting to an existing Lean project, to find lean/lake/elan, ask consent before installing elan or downloading the Mathlib cache, and set up the project.
 keywords:
 - lean
 - lean4

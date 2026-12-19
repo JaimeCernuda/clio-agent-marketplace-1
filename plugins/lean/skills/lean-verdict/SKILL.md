@@ -1,7 +1,7 @@
 ---
 name: lean-verdict
 title: Verify a Lean theorem and record the verdict
-description: Run lean_verdict.py for an independent Lean kernel verdict on a theorem, log study checks and observations from its exit code, record statement fidelity separately, and supersede checks cleanly if a statement changes.
+description: Use to run lean_verdict.py for an independent Lean kernel verdict on a theorem, log study checks and exit-code outcomes, record statement fidelity separately, and supersede checks cleanly if a statement changes.
 keywords:
 - lean
 - lean4

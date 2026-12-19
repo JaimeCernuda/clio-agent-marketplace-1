@@ -1,7 +1,7 @@
 ---
 name: prove-in-lean
 title: State and prove mathematics in Lean
-description: Formalize mathematical claims in Lean 4 with Mathlib, work interactively from live Lean goals and library searches, handle missing assumptions or false statements honestly, and verify finished theorems with lean-verdict.
+description: Use whenever asked to prove, derive, show, or check a mathematical claim, identity, inequality, or theorem in a conversation with Lean (even when Lean is not named), formalizing it in Lean 4 with Mathlib from live goals and verifying it with lean-verdict rather than leaving prose algebra alone.
 keywords:
 - lean
 - lean4
