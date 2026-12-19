@@ -6,6 +6,13 @@ description: Use this skill to write a new JARVIS package that relay can install
 
 # Writing a JARVIS package for relay
 
+A single script of your own (a conversion, a segmentation, an analysis, a
+mesh) needs none of what follows: `packages(op="new", ...)` makes its package
+in one call, as `use-relay` describes under "Work on a site runs as a
+package". This skill is for a package written by hand: an application with
+its own input files, an MPI program, a service, or a run whose output a view
+follows while it goes.
+
 A package is for the application, not the case: it takes the application's
 own input (a script, a namelist, a settings file, or an input bundle) as a
 parameter, and the person's case reaches it as that input, so the next case
