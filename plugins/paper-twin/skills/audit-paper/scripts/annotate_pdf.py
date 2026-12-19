@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pypdf>=4.0"]
+# dependencies = ["pypdf>=4.0", "pyarrow>=14.0"]
 # ///
 """Place PDF highlight annotations for audit findings at their locations in a paper.
 

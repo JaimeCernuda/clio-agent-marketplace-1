@@ -74,17 +74,17 @@ Where the paper deposits source data, recompute reported summary values and plot
 points directly from the deposited files.
 
 For numeric columns presented as measurements, run the generator test script shipped
-with this skill:
+with this skill (on PowerShell, use `& $env:CLIO_UV` and `$env:CLIO_PYTHON`):
 
 ```bash
-"$CLIO_UV" run --no-project SKILL_ROOT/scripts/generator_test.py --list
+"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/generator_test.py" --list
 ```
 
 Show the person the suggested generators, seeds and transforms (`ask_user`) before
 running the search, then pass their selection explicitly:
 
 ```bash
-"$CLIO_UV" run --no-project SKILL_ROOT/scripts/generator_test.py \
+"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/generator_test.py" \
   --values DATA.csv --column NAME \
   --generators numpy.legacy.normal,numpy.generator.normal \
   --seeds 0..100,1234 --transforms affine --out RESULT.json
@@ -105,7 +105,7 @@ the per-entry candidate records to JSON and decide agreement with the shipped co
 script:
 
 ```bash
-"$CLIO_UV" run --no-project SKILL_ROOT/scripts/compare_references.py \
+"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/compare_references.py" \
   --entries ENTRIES.json --records RECORDS.json \
   --fields title,authors,year,venue --out RESULT.json
 ```
@@ -136,7 +136,7 @@ After writing `findings.parquet`, generate `twins/<slug>/paper/annotated.pdf` wi
 highlight at each finding's location carrying its neutral text:
 
 ```bash
-"$CLIO_UV" run --no-project SKILL_ROOT/scripts/annotate_pdf.py \
+"$CLIO_UV" run --no-project --python "$CLIO_PYTHON" python "SKILL_ROOT/scripts/annotate_pdf.py" \
   --pdf twins/<slug>/paper/<file>.pdf \
   --findings twins/<slug>/findings.parquet \
   --out twins/<slug>/paper/annotated.pdf

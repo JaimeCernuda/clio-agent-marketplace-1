@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy>=1.24"]
+# dependencies = ["numpy>=1.24", "pyarrow>=14.0"]
 # ///
 """Test whether a numeric column equals the output of a random number generator.
 
