@@ -48,9 +48,10 @@ with a live kernel on CLIO's Python, started the same way.
     echo "$TOKEN_FILE"
   ```
 
-  marimo is never started with `--no-token` or `--host 0.0.0.0`, even where marimo-pair's
-  reference suggests it for discovery or for WSL: without a token, other accounts on this
-  computer can run code as the person, and `0.0.0.0` opens it to the network.
+  Keep the token file and `127.0.0.1` even where `marimo-pair`'s reference turns off
+  authentication for discovery or binds every interface for WSL: without a token, other
+  accounts on this computer can run code as the person, and binding beyond loopback opens
+  the kernel to the network.
 - **The server** runs in the background with `shell_bash` and `background=true`, bound to
   this computer only, on a free port, with that file as `TOKEN_FILE`. `MODE` is `edit`
   for pairing and `run` for an app:
