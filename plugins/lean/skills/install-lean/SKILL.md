@@ -72,11 +72,11 @@ Install `elan` per user, non-interactively, with no default toolchain so each pr
 
   Add `-NoModifyPath 1` when `$env:ELAN_HOME` is set so the user registry `PATH` is not modified. Prepend `elan`'s `bin` folder (`"$env:ELAN_HOME\bin"` when set, else `"$env:USERPROFILE\.elan\bin"`) to `$env:PATH` in setup shell calls if the shell has not picked it up yet.
 
-**Sandbox folder access.** `elan` writes to `$ELAN_HOME` (or `~/.elan`), and Mathlib's cache tool writes archives under `$MATHLIB_CACHE_DIR` or `$XDG_CACHE_HOME/mathlib` (default `~/.cache/mathlib`), outside the workspace. If `shell_bash` reports a sandbox write block on those folders, retry `shell_bash` with `access_paths` naming the needed folder(s) so CLIO presents its folder-access card to the person.
+**Sandbox folder access.** `elan` belongs in `$ELAN_HOME` (or `~/.elan`) rather than session scratch because session scratch belongs to one conversation, whereas `$ELAN_HOME` / `~/.elan` serves every conversation without reinstalling. Because that folder sits outside the session's initial write list, pass `access_paths` naming `$ELAN_HOME` (or `~/.elan`) directly on the `shell_bash` call that installs `elan` (and when `lake` later downloads a new toolchain there); Mathlib's cache tool already uses `$MATHLIB_CACHE_DIR` or `$XDG_CACHE_HOME/mathlib`, which CLIO routes into its writable cache folder.
 
 ## 3. Create the workspace `lean/` project
 
-When no existing Lean project is being used and `<workspace>/lean/` does not exist yet, create a Mathlib project in `<workspace>/lean/` with `elan`'s `bin` directory on `PATH`:
+When no existing Lean project is being used and `<workspace>/lean/` does not exist yet, create the Mathlib project at `<workspace>/lean/` (not in session scratch or `TMP`, so every conversation in the workspace reuses the built `.lake` packages without re-fetching and `lean-lsp-mcp` finds `<workspace>/lean/` automatically):
 
 1. Create `<workspace>/lean/`, seed `lean-toolchain` from Mathlib's current toolchain so `elan` fetches that exact Lean version without needing a global default, and initialize a Mathlib package named `Proofs` inside `lean/` (`lean` itself is reserved by Lake for Lean's compiler library `import Lean`, so initializing `Proofs` inside `lean/` keeps the folder at `<workspace>/lean/` while giving your modules the `Proofs` namespace):
 
