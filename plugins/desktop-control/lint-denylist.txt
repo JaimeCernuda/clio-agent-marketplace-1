@@ -1,0 +1,8 @@
+# Literals from the applications and files this plugin was first qualified against (L3).
+# They must never appear in its skills. Read by scripts/check_skill_literals.py.
+# One literal per line; '#' starts a comment.
+run.ods
+run.xlsx
+MRHead
+Four-Up
+Slicer

@@ -67,9 +67,38 @@
 - science-log: a `domain` fragment says a question answered by running something is a study, opened before the first run.
 - ftetwild 0.2.0: `mesh_from_segmentation.py --outside-step N` takes a part's outside surface from a grid N voxels coarser and keeps every closed cavity at voxel detail, so a whole scanned part with its pores is one model (at voxel detail everywhere a 930-million-voxel scan did not finish in six hours on forty cores). The script prints a line per stage on stderr, and its peak-memory reading works on 64-bit Windows.
 - science-log 1.3.0: a `stop` hook holds a turn that would end on a study in the wrong state (a conclusion with its question or an experiment undecided: held until `set_status`; work run after the last entry: held once), a reminder at the mid-turn check when no call wrote to the log, and `run-a-study` treats an assumption the result rests on as a hypothesis the person can contest. Needs the clio-agent that has `science_log.finish_state`.
-- clio-relay 1.6.297: use-relay says what a command or a hand-submitted job leaves out (no job card, no record of inputs, no declared outputs, nothing to rerun) and gives the one-call route for a script of your own, `packages(op="new")`; `jarvis-package` opens by sending a single script there; `tools.json` regenerated for the new operation (needs a relay with `packages` `new`)
-- clio-relay 1.6.296: use-relay: `exec` is for looking and preparing (probing, environments, staging and converting input); what computes a reported result is a package run, even once.
-- clio-relay 1.6.295: use-relay: work on a site runs as a JARVIS package. When the site holds no package for a program, CLIO writes one, adds it, installs it and runs it (`jarvis-package`), its own scripts included; `run` with a bare executable is for a one-off command with nothing to keep.
+- clio-relay 1.6.298: use-relay and jarvis-package: work on a site runs as a JARVIS package, and a single script of the agent's own becomes one with `packages(op="new")` in one call. use-relay says what a command through `exec` or a hand-submitted job leaves out (no job card, no record of inputs, no declared outputs, nothing to rerun) and that `exec` is for looking and preparing under the login allowance. The tool list carries `packages` with `op` `add` or `new`. Needs the relay that has `packages(op="new")`, the refusal of bare runs and scheduler commands, and the login allowance (clio-relay branch `claude/admiring-archimedes-dmpilo`).
+- desktop-control 1.0.0: lets CLIO operate desktop applications on this computer, with no connector and no server; requires `delegation`. `drive-the-desktop` decides the route, who has the desktop, the hand-off of the driving to the driver's operator and what counts as done; `install-desktop-driver` finds or installs Cua Driver per user from its pinned release with the person's approval, offers the connector with the driver's path, and removes it; `raw-desktop-control` covers the driver's command line from code and the operating system's own accessibility API (UI Automation helper and traps for Windows, AT-SPI for Linux, the Accessibility API for macOS).
+- cua 1.0.0: follows the `cua` (Cua Driver) connector and requires `desktop-control`. Carries the driver's whole skill pack (`cua-driver`) unchanged from `trycua/cua` tag `cua-driver-rs-v0.76.3`, pinned in `pinned-skills.json`. Defines `cua-operator`, a subagent on the fleet's fast model that carries the driver's batching rules in its prompt; the conversation's agent hands it a bounded desktop task.
+
+### Changed
+
+- tests/static: `test_pinned_skill_copies_match_their_pin` checks every plugin that pins skills copied from another repository (`fork-skills.json` for kicad, `pinned-skills.json` for cua), replacing the kicad-only check. A pin may list the plugin's own files in the same folder under `own_files`; kicad has none and is checked as strictly as before.
+
+## [0.11.1] - 2026-12-14
+
+### Changed
+
+- clio-relay 1.6.297: server: relay 2.0.8. site records and scheduler facts from relay 2.0.8.
+- clio-relay: `category` now lives under `extensions["ai.iowarp.clio"]`, where clio-agent reads it.
+- tests/agent/test_ui.py: the relay catalog/kernel drift allowlist (`KNOWN_DRIFT`) is removed; every gap now fails CI.
+- CI is narrow and deep: two jobs instead of four, and the line-by-line layout, wording and
+  per-bug tests are gone. `agent` installs this checkout into a real clio-agent as the
+  auto-trusted default `clio` marketplace (with wtfp fetched from git) and checks that every
+  plugin, skill, MCP server, catalog and agent loads. It starts each plugin-owned MCP server
+  plus a clio-kit canary (all of them on pushes, or when an `mcp.json` or `tools.json`
+  changes) through clio-agent's spawn path and requires its live tools to equal the shipped
+  `tools.json`. It loads every A2UI catalog, fits its components against the kernels they
+  implement, and validates the `instructions.md` examples as A2UI messages. `static` validates
+  manifests against the vendored Agent Plugins 1.0.0 schemas and `tools.json` against
+  `schemas/tools.schema.json`, and checks pins and vendored-skill locks, the prompt lints, and
+  the four plugin MCP server packages; `repin_clio_relay.py --check` runs when
+  `plugins/clio-relay/` changes. Plugin script tests are cut to one end-to-end run per script.
+- `repin_clio_relay.py --check` lists marketplace-kept files that relay still ships at the
+  ref for the next repin's review, instead of failing on them.
+
+- clio-relay 1.6.296: use-relay: `files` refusing `relay://` URIs is back on one line, where the layout check reads it (1.6.295's rewrap split it).
+- clio-relay 1.6.295: use-relay, jarvis-package: halved (41 to 20 KB, 21 to 14 KB) by dropping what relay's tool results, refusals and instructions already carry (field inventories, refusal and install-method lists); every reason and every named field or tool stays.
 - clio-relay 1.6.294: use-relay: a run's outputs count against the site's storage quota, so the real run's total is shown beside its cost and against the free space; when the person asks, CLIO removes a run's outputs with `files` delete (sizing them first and offering to bring back what they keep), or every run's with `site_clean` `remove_outputs`.
 - clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
 - clio-relay 1.6.292: size-a-run: the pace relay reports shows a pilot moving; the run is sized by the step it repeats to its end, and where each holds an inner loop of changing length, the pilot settles on the steps after the cold first one. jarvis-package says the same of progress steps.
@@ -77,6 +106,12 @@
 - clio-relay 1.6.290: use-relay: a run's view starts with its starting state, the case as built before its first step.
 - clio-relay 1.6.289: server: relay 2.0.3. A person's decline comment reaches the agent on every card; a job card's start is the scheduler's start and its components follow the live scheduler; a stop by the package reads as stopped on request, ended cleanly (jarvis-cd d07f01e7).
 - clio-relay 1.6.288: server: relay 2.0.2. Relay downloads end on a deadline and resume from their partial file; a job's ending and JARVIS's stop record (jarvis-cd fc13d1be) measure time on one clock.
+
+### Fixed
+
+- orca 1.0.2: `install-orca` loads again. A `: ` inside its unquoted description made the
+  SKILL.md front matter invalid YAML, so clio-agent skipped the skill. The new install check
+  found it.
 
 ## [0.11.0] - 2026-12-10
 

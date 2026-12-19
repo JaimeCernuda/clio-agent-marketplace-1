@@ -16,10 +16,9 @@ servers add optional `run_python` and geocoding helpers when they are running.
 earthscope/
 ├── plugin.json                         # Agent Plugins 1.0.0 manifest, workflow_state
 ├── skills/acquire-earthscope-gnss/     # the EarthScope source skill
-├── ai.iowarp.clio/
-│   ├── prompt/                         # mission and views fragments
-│   └── a2ui/earthscope-stations/       # this plugin's A2UI catalog
-└── tests/test_a2ui_catalog.py          # composability proof for the catalog
+└── ai.iowarp.clio/
+    ├── prompt/                         # mission and views fragments
+    └── a2ui/earthscope-stations/       # this plugin's A2UI catalog
 ```
 
 ## Shipping an A2UI catalog in a plugin
@@ -43,5 +42,6 @@ This catalog aliases `clio.map.v1` as `StationMap` and `ChoicePicker` (locked to
 `Text`/`Column`/`Row`/`Button`, and declares the `earthscope.stations.selected`
 event. CLIO turns every resolved catalog into the progressive-disclosure skill
 `a2ui-catalog-<name>`; point prompts at that skill instead of restating
-component props. Prove a new catalog with a test like
-`tests/test_a2ui_catalog.py` and `clio-agent plugin check`.
+component props. The marketplace CI (`tests/agent/test_ui.py`) loads every
+catalog, checks its components against the kernels they implement, and
+validates the worked examples in `instructions.md`.

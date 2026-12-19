@@ -4,8 +4,9 @@ Every ``new_game`` and ``guess`` result carries a board record in its result
 ``_meta`` (``ai.iowarp.clio/ui_event``), which CLIO keeps and never shows the model:
 the game's tiles so far, keyed by game and grouped by the calling branch (CLIO stamps
 the calling session in each call's ``_meta`` as ``ai.iowarp.clio/caller``), so games
-are recorded as they are played without the agent narrating them. A study reads them as ``study://<study>/records/board``, and its
-agent decides whether and how a view draws them.
+are recorded as they are played without the agent narrating them. A study reads them
+as ``study://<study>/records/board``, and its agent decides whether and how a view
+draws them.
 """
 
 from __future__ import annotations

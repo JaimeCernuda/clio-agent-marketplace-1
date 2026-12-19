@@ -50,16 +50,6 @@ def _renderer(count: int) -> Callable[[Path, Path, int, int], list[Path]]:
     return render
 
 
-def test_skill_requires_pixels_for_engineering_drawing_geometry() -> None:
-    """Detached text labels cannot prove drawing geometry or units."""
-
-    body = (_SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
-    assert "always layout-dependent" in body
-    assert "the page pixels from" in body
-    assert "until `view_image` has" in body
-    assert "Drawing units are not given by" in body
-
-
 def test_helper_records_real_outputs_from_both_stages(helper: ModuleType, tmp_path: Path) -> None:
     """A successful preparation records concrete text and page artifacts."""
 
@@ -108,33 +98,3 @@ def test_helper_preserves_a_docling_failure_when_pages_render(
     assert result["status"] == "partial"
     assert result["docling"]["status"] == "failed"
     assert result["pages"]["status"] == "complete"
-
-
-def test_visual_only_renders_without_calling_docling(helper: ModuleType, tmp_path: Path) -> None:
-    """Drawing questions can reach pixels without waiting for conversion."""
-
-    def converter(source: Path, markdown: Path, structured: Path, max_pages: int) -> None:
-        raise AssertionError("visual-only preparation must not call Docling")
-
-    result = helper.prepare_pdf(
-        _pdf(tmp_path, "drawing.pdf"),
-        tmp_path / "prepared",
-        visual_only=True,
-        converter=converter,
-        renderer=_renderer(1),
-    )
-
-    assert result["status"] == "complete"
-    assert result["docling"] == {"status": "skipped", "reason": "visual_only"}
-    assert result["pages"]["count"] == 1
-
-
-def test_helper_rejects_non_pdf_inputs_before_running_stages(
-    helper: ModuleType, tmp_path: Path
-) -> None:
-    """The script must not send an arbitrary workspace file into PDF tooling."""
-
-    source = tmp_path / "notes.txt"
-    source.write_text("not a pdf", encoding="utf-8")
-    with pytest.raises(ValueError, match="existing .pdf"):
-        helper.prepare_pdf(source, tmp_path / "prepared")

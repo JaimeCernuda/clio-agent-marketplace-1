@@ -1,13 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "clio-relay",
-  "version": "1.6.297",
+  "version": "1.6.298",
   "description": "Relay: run jobs, commands, file transfers and services on your compute sites (clusters and supercomputers over SSH, Globus Compute, Tapis), install their software through JARVIS, and manage those sites on the Compute page.",
   "author": {
     "name": "IoWarp Team"
   },
   "license": "MIT",
-  "category": "HPC",
   "keywords": [
     "hpc",
     "compute",
@@ -28,6 +27,7 @@
   "extensions": {
     "ai.iowarp.clio": {
       "title": "Relay",
+      "category": "HPC",
       "requires": [
         "spack"
       ],
@@ -44,6 +44,10 @@
             "urn:globus:auth:scope:transfer.api.globus.org:all",
             "https://auth.globus.org/scopes/facd7ccc-c5f4-42aa-916b-a0e270e2c2a9/all"
           ]
+        },
+        {
+          "provider": "ndp",
+          "scopes": []
         }
       ],
       "elicitation": {

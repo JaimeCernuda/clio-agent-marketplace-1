@@ -1,6 +1,6 @@
 """Flowcept provider projection tests."""
 
-from spotter_ai.providers.flowcept import _public, _workflow
+from spotter_ai.providers.flowcept import _workflow
 
 
 def test_workflow_projection_matches_flowcept_agent_pruning() -> None:
@@ -19,14 +19,3 @@ def test_workflow_projection_matches_flowcept_agent_pruning() -> None:
     assert "flowcept_settings" not in evidence
     assert "conf" not in evidence
     assert evidence["custom_metadata"]["clio"]["session_id"] == "session-1"
-
-
-def test_public_projection_removes_nested_secret_keys() -> None:
-    """Provider-specific evidence cannot leak common credential fields."""
-    assert _public(
-        {
-            "host": "mongo.local",
-            "password": "secret-value",
-            "nested": {"api_key": "secret-value", "port": 27017},
-        }
-    ) == {"host": "mongo.local", "nested": {"port": 27017}}
