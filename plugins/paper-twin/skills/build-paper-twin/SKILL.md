@@ -105,7 +105,12 @@ rather than treating the figure as uncomputable context.
   conversion relations, domain, grid, discretization and setup, experimental or
   numerical procedure (step counts, perturbation sizes, ensemble counts, front-crossing
   or observable definitions), and what the paper leaves unstated. Keep `claims.parquet`
-  and reported target claim values out of this reader's input and report.
+  out of this reader's input, and when a sentence or figure pairs method inputs with a
+  derived outcome (for example, component measurements alongside a resulting rate,
+  density, efficiency or annualized percentage), have the method reader name the
+  derived quantity symbolically and omit reported target claim values from every part
+  of its report — including summaries and caveats — so the rebuild starts from inputs
+  and equations alone.
 
 ## Checks before any rebuild call
 

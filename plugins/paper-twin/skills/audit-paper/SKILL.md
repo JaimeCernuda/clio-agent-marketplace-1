@@ -139,7 +139,7 @@ Write all findings to `twins/<slug>/findings.parquet` with columns `location`, `
 
 ### Neutral wording
 
-State only the test and its result — for example, `"the values in column X equal a + b * <generator>(n) with seed s to d digits, and the paper does not say these values are simulated"`. Give no cause (no wording implying motive, carelessness, fabrication or typos) and name no person or author. In the Guide view, explain that a finding is a reason to ask the authors, that generated data has ordinary uses, and that only the authors' records settle how a result arose.
+State only the test and its numerical or structural result — for example, `"the values in column X equal a + b * <generator>(n) with seed s to d digits, and the paper does not say these values are simulated"`. Give no cause — neither motive, carelessness or typos nor speculated mechanisms such as rounding or unit slips — and name no person in any finding column (for a reference `authors` mismatch, report the differing field and author position against the identifier record rather than quoting personal names). In the Guide view, explain that a finding is a reason to ask the authors, that generated data has ordinary uses, and that only the authors' records settle how a result arose.
 
 ## Annotated PDF
 
