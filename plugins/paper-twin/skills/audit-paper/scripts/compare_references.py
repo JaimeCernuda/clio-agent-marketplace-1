@@ -33,7 +33,8 @@ word it begins); authors by the first author's family name; years exactly.
 ``--fields`` says which fields decide ``matching``; the others are still reported.
 The result's ``pass`` is true when every entry is ``matching``, and
 ``by_entry.<n>.matching`` is each entry's own verdict. Exit status: 0 the
-comparison ran, 2 the input could not be used.
+comparison ran (or passed with ``--fail-on-diff``), 1 a checked entry or list
+did not match under ``--fail-on-diff``, 2 the input could not be used.
 """
 
 from __future__ import annotations
@@ -66,6 +67,18 @@ def _identifier(value: object) -> str:
     return re.sub(r"^(doi|arxiv):", "", text).removesuffix(".pdf")
 
 
+def _author_name(author: object) -> str:
+    """Extract an author's name from a string or mapping record."""
+
+    if isinstance(author, Mapping):
+        for key in ("name", "display_name", "full_name"):
+            value = author.get(key)
+            if value:
+                return str(value)
+        return ""
+    return str(author or "")
+
+
 def _family(name: object) -> str:
     """The family name in a printed author name, as plain text.
 
@@ -73,7 +86,7 @@ def _family(name: object) -> str:
     that is not an initial.
     """
 
-    text = str(name or "")
+    text = _author_name(name)
     if "," in text:
         return _plain(text.split(",", 1)[0])
     words = [w for w in _plain(text).split() if len(w) > 1]
@@ -81,8 +94,10 @@ def _family(name: object) -> str:
 
 
 def _first_author_agrees(entry_authors: Sequence[object], record_authors: Sequence[object]) -> bool:
+    if not entry_authors or not record_authors:
+        return False
     family = _family(entry_authors[0])
-    record_first = _plain(record_authors[0])
+    record_first = _plain(_author_name(record_authors[0]))
     return bool(family) and (
         family in record_first.split() or family.replace(" ", "") in record_first.replace(" ", "")
     )
@@ -214,6 +229,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--records", type=Path, required=True)
     parser.add_argument("--fields", required=True, help="which of title,authors,year,venue decide")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--entry", help="entry label N to evaluate when --fail-on-diff is set")
+    parser.add_argument(
+        "--fail-on-diff",
+        action="store_true",
+        help="exit 0 when matching and 1 when differences or no matching work are found",
+    )
     args = parser.parse_args(argv)
     try:
         result = audit(
@@ -221,6 +242,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             json.loads(args.records.read_text(encoding="utf-8")),
             [f.strip() for f in args.fields.split(",") if f.strip()],
         )
+        if args.entry is not None and str(args.entry) not in result["by_entry"]:
+            raise ValueError(f"entry {args.entry!r} is not in the reference list")
     except (OSError, ValueError, AttributeError, TypeError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)
         return 2
@@ -229,6 +252,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text + "\n", encoding="utf-8")
     print(text)
+    if args.fail_on_diff:
+        if args.entry is not None:
+            return 0 if result["by_entry"][str(args.entry)]["matching"] else 1
+        return 0 if result["pass"] else 1
     return 0
 
 

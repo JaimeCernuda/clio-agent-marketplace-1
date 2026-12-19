@@ -28,8 +28,9 @@ compared with the column again before it is reported.
 The result (JSON, on stdout and in ``--out``) has ``matched`` and its negation
 ``no_match``, ``tried``, and for a match ``expression``, ``generator``, ``seed``,
 ``transform``, ``ordering``, ``offset``, ``scale``, ``shift`` and ``digits``. Exit
-status: 0 the search ran (matched or not), 2 the arguments or the column could
-not be used.
+status: 0 the search ran (or no match with ``--fail-on-match``), 1 a generator
+matched when ``--fail-on-match`` is set, 2 the arguments or the column could not
+be used.
 """
 
 from __future__ import annotations
@@ -186,12 +187,24 @@ def _decimals(text: str) -> int:
     return max(0, -exponent)
 
 
+def _format_cell(value: object) -> str:
+    """Format a deserialized table value as deposited text."""
+
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    return repr(float(value))
+
+
 def read_column(path: Path, column: str | None) -> tuple[list[str], str]:
     """The column's values as deposited text, and a name for it.
 
-    A ``.csv`` or ``.tsv`` file needs ``column`` (a header name, or a zero-based
-    index for a file without one). A ``.json`` file holds a list of numbers or of
-    strings. Any other file is read as one value per line.
+    A ``.csv``, ``.tsv`` or ``.parquet`` file needs ``column`` (a header name, or
+    a zero-based index). A ``.json`` file holds a list of numbers or of strings.
+    Any other file is read as one value per line.
     """
 
     suffix = path.suffix.lower()
@@ -210,6 +223,28 @@ def read_column(path: Path, column: str | None) -> tuple[list[str], str]:
             raise UsageError(f"{path} has no column {column!r}; its header is {rows[0]}")
         values = [row[index].strip() for row in body if len(row) > index and row[index].strip()]
         return values, column
+    if suffix == ".parquet":
+        if column is None:
+            raise UsageError("--column is needed for a parquet table")
+        try:
+            import pyarrow.parquet as pq
+        except ImportError as exc:
+            raise UsageError("pyarrow is required to read .parquet files") from exc
+        table = pq.read_table(path)
+        names = list(table.column_names)
+        if column in names:
+            selected = column
+        elif column.isdigit() and int(column) < len(names):
+            selected = names[int(column)]
+        else:
+            raise UsageError(f"{path} has no column {column!r}; its columns are {names}")
+        raw_values = table.column(selected).to_pylist()
+        values = [
+            formatted
+            for item in raw_values
+            if item is not None and (formatted := _format_cell(item))
+        ]
+        return values, selected
     if suffix == ".json":
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict):
@@ -265,9 +300,7 @@ def _spread(scale: float, x: np.ndarray, low: np.ndarray, high: np.ndarray) -> f
     return float(np.max(low - scale * x) - np.min(high - scale * x))
 
 
-def feasible_line(
-    x: np.ndarray, low: np.ndarray, high: np.ndarray
-) -> tuple[float, float] | None:
+def feasible_line(x: np.ndarray, low: np.ndarray, high: np.ndarray) -> tuple[float, float] | None:
     """A scale and shift with ``low <= shift + scale * x <= high`` everywhere, or None.
 
     ``_spread`` is convex in the scale (a maximum of lines minus a minimum of
@@ -300,9 +333,7 @@ def feasible_line(
         if right - left <= 1e-15 * max(1.0, abs(left), abs(right)):
             break
     scale = (left + right) / 2.0
-    best = min(
-        (s for s in (left, scale, right, start)), key=lambda s: _spread(s, x, low, high)
-    )
+    best = min((s for s in (left, scale, right, start)), key=lambda s: _spread(s, x, low, high))
     if _spread(best, x, low, high) > 0.0:
         return None
     shift = (float(np.max(low - best * x)) + float(np.min(high - best * x))) / 2.0
@@ -541,6 +572,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--offsets", default="0", help="draws before the column, e.g. 0,100")
     parser.add_argument("--digits", type=int, help="deposited decimals, when the file hides them")
     parser.add_argument("--out", type=Path, help="also write the result here")
+    parser.add_argument(
+        "--fail-on-match",
+        action="store_true",
+        help="exit 1 when a generator matches and 0 when no match is found",
+    )
     args = parser.parse_args(argv)
     if args.list:
         print(json.dumps(_listing(), indent=2))
@@ -573,6 +609,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text + "\n", encoding="utf-8")
     print(text)
+    if args.fail_on_match:
+        return 1 if result["matched"] else 0
     return 0
 
 
