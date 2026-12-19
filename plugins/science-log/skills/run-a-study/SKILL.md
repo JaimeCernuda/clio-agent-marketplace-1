@@ -109,12 +109,17 @@ advance rather than bent to fit what came back.
   that was not used as a fitting target.
 - **How a run resolves a check.** The tool or script returns a structured verdict (a
   boolean, `"pass"` / `"fail"` / `"inconclusive"`, or a shell process's `exit_code`,
-  where 0 is `pass` and non-zero is `fail`). The `observation` links `check: <id>` and
-  sets `outcome: {call: "call:<session>/<call_id>", field: "<path>"}` pointing at a
-  call cited in `from_calls` — for example `value.verdict` or `value.within_scatter`
-  from `run_python`, `stdout.verdict` or `exit_code` from a shell command, or a field
-  of an MCP tool's result. The log computes the outcome directly from that recorded
-  tool output rather than from prose.
+  where 0 is `pass` and non-zero is `fail`). In `run_python`, `value` comes from the
+  script's final expression (`print(...)` writes to `output` and leaves `value` null),
+  so when a measurement tool returns raw readings rather than a verdict field, evaluating
+  the criterion in a `run_python` step whose final line is a dict expression (such as
+  `{"mean": mean, "verdict": abs(mean - target) <= tol}`) records `value.verdict` for
+  that run. The `observation` links `check: <id>` and sets
+  `outcome: {call: "call:<session>/<call_id>", field: "<path>"}` pointing at a call
+  cited in `from_calls` — for example `value.verdict` or `value.within_scatter` from
+  `run_python`, `stdout.verdict` or `exit_code` from a shell command, or a field of an
+  MCP tool's result. The log computes the outcome directly from that recorded tool
+  output rather than from prose.
 - **Changing, waiving or leaving unchecked.** Checks are kept as written. Revising a
   criterion writes a new `check` with `links: {supersedes: <old_id>}`; when the old
   check already has an outcome, the log asks the person before superseding it. When a
