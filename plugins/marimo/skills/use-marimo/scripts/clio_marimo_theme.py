@@ -115,7 +115,9 @@ def _load_snapshot(theme_file: str) -> dict[str, Any]:
     return {}
 
 
-def _variant_tokens(snapshot: dict[str, Any], side: str, fallback: dict[str, str]) -> dict[str, str]:
+def _variant_tokens(
+    snapshot: dict[str, Any], side: str, fallback: dict[str, str]
+) -> dict[str, str]:
     variants = snapshot.get("variants")
     if isinstance(variants, dict) and isinstance(variants.get(side), dict):
         raw = variants[side].get("tokens")
@@ -127,8 +129,14 @@ def _variant_tokens(snapshot: dict[str, Any], side: str, fallback: dict[str, str
     return dict(fallback)
 
 
-def _pair(light: dict[str, str], dark: dict[str, str], key: str, fallback_key: str | None = None) -> str:
-    lk = light.get(key) or (light.get(fallback_key) if fallback_key else None) or _FALLBACK_LIGHT[key]
+def _pair(
+    light: dict[str, str], dark: dict[str, str], key: str, fallback_key: str | None = None
+) -> str:
+    lk = (
+        light.get(key)
+        or (light.get(fallback_key) if fallback_key else None)
+        or _FALLBACK_LIGHT[key]
+    )
     dk = dark.get(key) or (dark.get(fallback_key) if fallback_key else None) or _FALLBACK_DARK[key]
     return f"light-dark({lk}, {dk})"
 
@@ -225,18 +233,266 @@ def build_css(snapshot: dict[str, Any]) -> str:
     )
 
 
+def _hex_rgb(color: str) -> tuple[int, int, int] | None:
+    raw = color.strip()
+    if not raw.startswith("#"):
+        return None
+    digits = raw[1:]
+    if len(digits) == 3 and all(c in "0123456789abcdefABCDEF" for c in digits):
+        digits = "".join(c * 2 for c in digits)
+    if len(digits) == 6 and all(c in "0123456789abcdefABCDEF" for c in digits):
+        return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+    return None
+
+
+def _midtone_rgba(light_hex: str, dark_hex: str, alpha: float) -> str:
+    l_rgb = _hex_rgb(light_hex) or (103, 95, 83)
+    d_rgb = _hex_rgb(dark_hex) or (156, 149, 136)
+    r = round((l_rgb[0] + d_rgb[0]) / 2)
+    g = round((l_rgb[1] + d_rgb[1]) / 2)
+    b = round((l_rgb[2] + d_rgb[2]) / 2)
+    return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+
+
+def build_altair_theme_config(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Build a Vega-Lite / Altair config aligned with CLIO's light and dark tokens."""
+    light = _variant_tokens(snapshot, "light", _FALLBACK_LIGHT)
+    dark = _variant_tokens(snapshot, "dark", _FALLBACK_DARK)
+    scheme = "light" if snapshot.get("color_scheme") == "light" else "dark"
+    active = light if scheme == "light" else dark
+    raw_fonts = snapshot.get("fonts") if isinstance(snapshot.get("fonts"), dict) else {}
+
+    ui_font = _clean(raw_fonts.get("typeface-ui"), _FALLBACK_FONTS["typeface-ui"])
+    heading_font = _clean(raw_fonts.get("typeface-heading"), _FALLBACK_FONTS["typeface-heading"])
+
+    l_muted = light.get("muted-foreground", _FALLBACK_LIGHT["muted-foreground"])
+    d_muted = dark.get("muted-foreground", _FALLBACK_DARK["muted-foreground"])
+    grid_color = _midtone_rgba(l_muted, d_muted, 0.24)
+    rule_color = _midtone_rgba(l_muted, d_muted, 0.46)
+    frame_color = _midtone_rgba(l_muted, d_muted, 0.28)
+
+    palette: list[str] = []
+    for idx in range(1, 13):
+        val = active.get(f"category-{idx}")
+        if val and val not in palette:
+            palette.append(val)
+    for idx in range(1, 6):
+        val = active.get(f"chart-{idx}")
+        if val and val not in palette:
+            palette.append(val)
+
+    config: dict[str, Any] = {
+        "background": "transparent",
+        "font": ui_font,
+        "view": {
+            "fill": "transparent",
+            "stroke": frame_color,
+        },
+        "title": {
+            "font": heading_font,
+        },
+        "axis": {
+            "labelFont": ui_font,
+            "titleFont": ui_font,
+            "gridColor": grid_color,
+            "domainColor": rule_color,
+            "tickColor": rule_color,
+            "gridOpacity": {
+                "condition": {"test": "datum.label !== ''", "value": 1},
+                "value": 0,
+            },
+        },
+        "legend": {
+            "labelFont": ui_font,
+            "titleFont": ui_font,
+            "symbolOpacity": 1,
+            "symbolStrokeWidth": 2.5,
+            "symbolSize": 96,
+        },
+    }
+    if palette:
+        config["range"] = {"category": palette}
+    return config
+
+
+def _build_altair_bootstrap_module(fallback_snapshot_path: Path) -> str:
+    """Build the marimo kernel lifespan helper that enables CLIO's Altair theme."""
+    theme_script = Path(__file__).resolve().as_posix()
+    snapshot_posix = fallback_snapshot_path.resolve().as_posix()
+    return f'''"""Auto-registered marimo kernel lifespan hook for CLIO's Altair chart theme."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import math
+import os
+import sys
+from typing import Any
+
+_THEME_SCRIPT = {theme_script!r}
+_FALLBACK_SNAPSHOT = {snapshot_posix!r}
+_PATCHED_TO_DICT_ATTR = "_clio_log_grid_patched"
+
+
+def _load_theme_helper() -> Any:
+    mod = sys.modules.get("_clio_marimo_theme_helper")
+    if mod is not None:
+        return mod
+    spec = importlib.util.spec_from_file_location("_clio_marimo_theme_helper", _THEME_SCRIPT)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_clio_marimo_theme_helper"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _clio_altair_config() -> dict[str, Any]:
+    helper = _load_theme_helper()
+    if helper is None:
+        return {{"background": "transparent"}}
+    theme_file = os.environ.get("CLIO_THEME_FILE") or _FALLBACK_SNAPSHOT
+    snapshot = helper._load_snapshot(theme_file) or helper._load_snapshot(_FALLBACK_SNAPSHOT)
+    return {{"config": helper.build_altair_theme_config(snapshot)}}
+
+
+def _spans_major_power(domain: Any, base: float) -> bool:
+    if not isinstance(domain, list) or len(domain) != 2:
+        return True
+    lo, hi = domain[0], domain[1]
+    if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
+        return True
+    if lo <= 0 or hi <= 0 or hi <= lo or base <= 1:
+        return True
+    return math.floor(math.log(lo, base) + 1e-9) < math.ceil(math.log(hi, base) - 1e-9)
+
+
+def _patch_log_axes(node: Any) -> None:
+    if not isinstance(node, dict):
+        return
+    enc = node.get("encoding")
+    if isinstance(enc, dict):
+        for ch in ("x", "y"):
+            field_def = enc.get(ch)
+            if not isinstance(field_def, dict):
+                continue
+            scale = field_def.get("scale")
+            if not isinstance(scale, dict) or scale.get("type") != "log":
+                continue
+            raw_base = scale.get("base", 10)
+            base = float(raw_base) if isinstance(raw_base, (int, float)) and raw_base > 1 else 10.0
+            if not _spans_major_power(scale.get("domain"), base):
+                continue
+            if "axis" in field_def and (field_def["axis"] is None or field_def["axis"] is False):
+                continue
+            axis = field_def.get("axis")
+            if axis is None:
+                axis = {{}}
+                field_def["axis"] = axis
+            if not isinstance(axis, dict):
+                continue
+            if axis.get("grid") is False or "gridOpacity" in axis:
+                continue
+            base_expr = int(base) if base == int(base) else base
+            axis["gridOpacity"] = {{
+                "condition": {{
+                    "test": (
+                        f"datum.value > 0 && abs(log(datum.value)/log({{base_expr}}) "
+                        f"- round(log(datum.value)/log({{base_expr}}))) < 1e-6"
+                    ),
+                    "value": 1,
+                }},
+                "value": 0,
+            }}
+    for key in ("layer", "hconcat", "vconcat", "concat"):
+        children = node.get(key)
+        if isinstance(children, list):
+            for child in children:
+                _patch_log_axes(child)
+    if isinstance(node.get("spec"), dict):
+        _patch_log_axes(node["spec"])
+
+
+def _configure_altair(alt: Any) -> None:
+    try:
+        if hasattr(alt, "theme") and hasattr(alt.theme, "register"):
+            alt.theme.register("clio", enable=True)(_clio_altair_config)
+        elif hasattr(alt, "themes"):
+            alt.themes.register("clio", _clio_altair_config)
+            alt.themes.enable("clio")
+    except Exception:
+        return
+    mixin = getattr(alt, "TopLevelMixin", None)
+    if mixin is not None and not getattr(mixin, _PATCHED_TO_DICT_ATTR, False):
+        orig_to_dict = mixin.to_dict
+
+        def _clio_to_dict(self: Any, *args: Any, **kwargs: Any) -> Any:
+            spec = orig_to_dict(self, *args, **kwargs)
+            if isinstance(spec, dict):
+                _patch_log_axes(spec)
+            return spec
+
+        mixin.to_dict = _clio_to_dict
+        setattr(mixin, _PATCHED_TO_DICT_ATTR, True)
+
+
+def install() -> None:
+    alt = sys.modules.get("altair")
+    if alt is not None:
+        _configure_altair(alt)
+        return
+    try:
+        import altair as imported_alt  # noqa: PLC0415
+    except ImportError:
+        return
+    _configure_altair(imported_alt)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: Any):
+    install()
+    yield
+'''
+
+
 def write_xdg_marimo_config(out_dir: Path, snapshot: dict[str, Any]) -> Path:
-    """Write ``marimo/clio-theme.css`` and ``marimo/marimo.toml`` under ``out_dir``."""
+    """Write ``marimo/clio-theme.css``, Altair hook, and ``marimo/marimo.toml`` under ``out_dir``."""
     marimo_dir = out_dir / "marimo"
     marimo_dir.mkdir(parents=True, exist_ok=True)
+    snapshot_path = (marimo_dir / "theme-snapshot.json").resolve()
+    snapshot_path.write_text(json.dumps(snapshot), encoding="utf-8", newline="\n")
+
+    py_dir = (marimo_dir / "python").resolve()
+    dist_info = py_dir / "clio_marimo_altair-0.1.0.dist-info"
+    dist_info.mkdir(parents=True, exist_ok=True)
+    (py_dir / "clio_marimo_altair.py").write_text(
+        _build_altair_bootstrap_module(snapshot_path),
+        encoding="utf-8",
+        newline="\n",
+    )
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: clio-marimo-altair\nVersion: 0.1.0\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[marimo.kernel.lifespan]\nclio = clio_marimo_altair:lifespan\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
     css_path = (marimo_dir / "clio-theme.css").resolve()
     css_path.write_text(build_css(snapshot), encoding="utf-8", newline="\n")
     css_posix = css_path.as_posix()
+    py_posix = py_dir.as_posix()
     toml_text = (
         "# Generated from CLIO_THEME_FILE so marimo matches CLIO's theme.\n"
         "[display]\n"
         'theme = "system"\n'
-        f'custom_css = ["{css_posix}"]\n'
+        f'custom_css = ["{css_posix}"]\n\n'
+        "[runtime]\n"
+        f'pythonpath = ["{py_posix}"]\n'
     )
     (marimo_dir / "marimo.toml").write_text(toml_text, encoding="utf-8", newline="\n")
     return out_dir.resolve()
@@ -255,11 +511,7 @@ def main() -> int:
         help="XDG_CONFIG_HOME directory to populate (defaults to <tempdir>/clio-marimo-xdg).",
     )
     args = parser.parse_args()
-    target = (
-        Path(args.out_dir)
-        if args.out_dir
-        else Path(tempfile.gettempdir()) / "clio-marimo-xdg"
-    )
+    target = Path(args.out_dir) if args.out_dir else Path(tempfile.gettempdir()) / "clio-marimo-xdg"
     snapshot = _load_snapshot(args.theme_file)
     resolved = write_xdg_marimo_config(target, snapshot)
     print(str(resolved))
