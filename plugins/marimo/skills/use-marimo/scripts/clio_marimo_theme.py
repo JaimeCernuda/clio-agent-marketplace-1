@@ -267,9 +267,9 @@ def build_altair_theme_config(snapshot: dict[str, Any]) -> dict[str, Any]:
 
     l_muted = light.get("muted-foreground", _FALLBACK_LIGHT["muted-foreground"])
     d_muted = dark.get("muted-foreground", _FALLBACK_DARK["muted-foreground"])
-    grid_color = _midtone_rgba(l_muted, d_muted, 0.24)
-    rule_color = _midtone_rgba(l_muted, d_muted, 0.46)
-    frame_color = _midtone_rgba(l_muted, d_muted, 0.28)
+    grid_color = _midtone_rgba(l_muted, d_muted, 0.40)
+    rule_color = _midtone_rgba(l_muted, d_muted, 0.56)
+    frame_color = _midtone_rgba(l_muted, d_muted, 0.36)
 
     palette: list[str] = []
     for idx in range(1, 13):
@@ -302,6 +302,9 @@ def build_altair_theme_config(snapshot: dict[str, Any]) -> dict[str, Any]:
                 "value": 0,
             },
         },
+        "axisQuantitative": {
+            "tickCount": 5,
+        },
         "legend": {
             "labelFont": ui_font,
             "titleFont": ui_font,
@@ -316,7 +319,7 @@ def build_altair_theme_config(snapshot: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_altair_bootstrap_module(fallback_snapshot_path: Path) -> str:
-    """Build the marimo kernel lifespan helper that enables CLIO's Altair theme."""
+    """Build the marimo kernel lifespan hook that enables CLIO's Altair theme."""
     theme_script = Path(__file__).resolve().as_posix()
     snapshot_posix = fallback_snapshot_path.resolve().as_posix()
     return f'''"""Auto-registered marimo kernel lifespan hook for CLIO's Altair chart theme."""
@@ -325,20 +328,15 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
-import math
 import os
 import sys
 from typing import Any
 
 _THEME_SCRIPT = {theme_script!r}
 _FALLBACK_SNAPSHOT = {snapshot_posix!r}
-_PATCHED_TO_DICT_ATTR = "_clio_log_grid_patched"
 
 
 def _load_theme_helper() -> Any:
-    mod = sys.modules.get("_clio_marimo_theme_helper")
-    if mod is not None:
-        return mod
     spec = importlib.util.spec_from_file_location("_clio_marimo_theme_helper", _THEME_SCRIPT)
     if spec is None or spec.loader is None:
         return None
@@ -357,63 +355,6 @@ def _clio_altair_config() -> dict[str, Any]:
     return {{"config": helper.build_altair_theme_config(snapshot)}}
 
 
-def _spans_major_power(domain: Any, base: float) -> bool:
-    if not isinstance(domain, list) or len(domain) != 2:
-        return True
-    lo, hi = domain[0], domain[1]
-    if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
-        return True
-    if lo <= 0 or hi <= 0 or hi <= lo or base <= 1:
-        return True
-    return math.floor(math.log(lo, base) + 1e-9) < math.ceil(math.log(hi, base) - 1e-9)
-
-
-def _patch_log_axes(node: Any) -> None:
-    if not isinstance(node, dict):
-        return
-    enc = node.get("encoding")
-    if isinstance(enc, dict):
-        for ch in ("x", "y"):
-            field_def = enc.get(ch)
-            if not isinstance(field_def, dict):
-                continue
-            scale = field_def.get("scale")
-            if not isinstance(scale, dict) or scale.get("type") != "log":
-                continue
-            raw_base = scale.get("base", 10)
-            base = float(raw_base) if isinstance(raw_base, (int, float)) and raw_base > 1 else 10.0
-            if not _spans_major_power(scale.get("domain"), base):
-                continue
-            if "axis" in field_def and (field_def["axis"] is None or field_def["axis"] is False):
-                continue
-            axis = field_def.get("axis")
-            if axis is None:
-                axis = {{}}
-                field_def["axis"] = axis
-            if not isinstance(axis, dict):
-                continue
-            if axis.get("grid") is False or "gridOpacity" in axis:
-                continue
-            base_expr = int(base) if base == int(base) else base
-            axis["gridOpacity"] = {{
-                "condition": {{
-                    "test": (
-                        f"datum.value > 0 && abs(log(datum.value)/log({{base_expr}}) "
-                        f"- round(log(datum.value)/log({{base_expr}}))) < 1e-6"
-                    ),
-                    "value": 1,
-                }},
-                "value": 0,
-            }}
-    for key in ("layer", "hconcat", "vconcat", "concat"):
-        children = node.get(key)
-        if isinstance(children, list):
-            for child in children:
-                _patch_log_axes(child)
-    if isinstance(node.get("spec"), dict):
-        _patch_log_axes(node["spec"])
-
-
 def _configure_altair(alt: Any) -> None:
     try:
         if hasattr(alt, "theme") and hasattr(alt.theme, "register"):
@@ -423,18 +364,6 @@ def _configure_altair(alt: Any) -> None:
             alt.themes.enable("clio")
     except Exception:
         return
-    mixin = getattr(alt, "TopLevelMixin", None)
-    if mixin is not None and not getattr(mixin, _PATCHED_TO_DICT_ATTR, False):
-        orig_to_dict = mixin.to_dict
-
-        def _clio_to_dict(self: Any, *args: Any, **kwargs: Any) -> Any:
-            spec = orig_to_dict(self, *args, **kwargs)
-            if isinstance(spec, dict):
-                _patch_log_axes(spec)
-            return spec
-
-        mixin.to_dict = _clio_to_dict
-        setattr(mixin, _PATCHED_TO_DICT_ATTR, True)
 
 
 def install() -> None:
