@@ -126,10 +126,21 @@ settle it. Which check settles what:
   chosen at the start and none waits for another's result to justify it.
   The model projects from the pilots to the real run's size; the farther
   that is from them, the larger the margin on the real run's time limit.
-- Each pilot runs the real run's input when it fits in memory at its size.
-  When it does not, the pilots run a smaller problem of the same kind that
-  keeps the work on each unit the same across sizes, as near the real run's
-  share as fits.
+- How a pilot cuts down the work depends on how the computation advances:
+  - When every step runs the whole loop (a time-stepping or iterative solver),
+    each pilot runs the real run's input when it fits in memory at its size,
+    or a smaller problem of the same kind that keeps the work per unit near
+    the real run's share, and ends after a few settled steps.
+  - When stages run one after another over a domain or dataset (loading,
+    filtering, segmentation, meshing, post-processing) or a study sweeps
+    settings, starting on the full domain, multiple padded windows whose halos
+    add up past the dataset, or several sweep variants spends the cap inside
+    stage 1 and leaves later stages unrun and untimed. Its pilot is one small
+    representative slice or subdomain — carrying only the boundary margin that
+    one baseline setting needs — run end-to-end through every stage to output
+    across the cores the allocation holds, recording per-stage wall times and
+    peak memory in a few minutes. Full-domain and sweep runtimes then project
+    from each stage's measured rate per unit of volume or item.
 - Submit all the pilots at the start, on resources no other job shares
   (`resources.exclusive_node_use: true`) so each one's timings are its own.
   Every queue on the same kind of node whose limits and policy take a short
@@ -164,8 +175,10 @@ settle it. Which check settles what:
   settle a few minutes after it starts, so a view opened after the rest of
   its setup can find it already ending, with nothing shown moving on. What a pilot
   measured is read from its log, run record and outputs. A run that is one solve with
-  no repeating unit has no rate to settle partway: its pilots are whole
-  solves of smaller problems of the same kind.
+  no repeating unit, or a multi-stage pipeline whose stages finish one by one,
+  has no outer step rate to settle partway: its pilot finishes all stages whole
+  on a small slice or problem of the same kind in a few minutes rather than
+  stretching the walltime cap around real-run work.
 - What the input turns on (a solver option, an output, a probe, a parallel
   setting) can meet a known fault in the build it runs on: the application's
   issue tracker, release notes and source say which, and which pairings

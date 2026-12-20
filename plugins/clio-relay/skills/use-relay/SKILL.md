@@ -81,6 +81,10 @@ JARVIS's reads. Anything else is refused and names `exec` as the next step.
 A site's facts are the site's own, not this skill's. `describe(site=...)`
 gives them:
 
+- `jarvis.python_version` (and `facts.jarvis.python_version`): the Python
+  version JARVIS runs package and script code under on the site, which may be
+  older than the Python on this machine (`packages` checks syntax and
+  `requires-python` against it before registering).
 - `facts.sched`: JARVIS's scheduler report: account, partitions (nodes, CPUs,
   memory, time limits), the MPI it found, and the site's skills. Idle node
   counts change by the minute; they hint when a job may start and cap no

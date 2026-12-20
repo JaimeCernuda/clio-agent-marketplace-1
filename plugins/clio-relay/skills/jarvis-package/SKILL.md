@@ -226,7 +226,12 @@ JARVIS installs the software.
 
 `python -m <repo> validate <package>`, from the outer `<repo>/`, checks the
 package on this machine and names the part at fault; `python -m <repo>
-describe <package>` prints what relay reads. The program, self-test and unit
+describe <package>` prints what relay reads. Because this machine can run a
+newer Python than the site's JARVIS (`describe(site=...)` reports
+`jarvis.python_version`), check every `.py` file and `requires-python` against
+that version (`ast.parse(..., feature_version=...)`) before uploading;
+`packages(op="add")` also compiles the repository on the site's JARVIS Python
+before registering it. The program, self-test and unit
 tests need the site's software, so they run on the site, in JARVIS's own
 Python: `pyproject.toml` lists in `[project].dependencies` every module the
 code imports beyond jarvis-cd and the standard library (the copied

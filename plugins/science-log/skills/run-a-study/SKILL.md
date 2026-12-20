@@ -17,6 +17,13 @@ The log is the study's record: the person reads the study in its Science log, fo
 each claim to the entries and calls behind it, and can export the measurements. A
 result that is only in a chat answer cannot be checked.
 
+Every entry in the log is about the phenomenon, specimen, physical model, data, or
+measurement validity under investigation. Software construction, wrapper scripts,
+package registration, static code checks, and job-submission or approval plumbing are
+execution mechanics, not `hypothesis`, `check`, or `observation` entries — logging
+infrastructure mechanics as hypotheses buries the scientific argument under operational
+noise.
+
 Opening a study before the first run puts four entries on record in order — the root
 `question`, the initial `hypothesis` (`links: {question}`), the `check` entries
 (`objective` and `evidence`, `links: {serves}`) that fix what counts as meeting a target
@@ -40,10 +47,11 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
   (amount and unit), and every Observation then carries its `cost`.
 - **Building on an earlier study.** When a question continues prior work in the same
   workspace, `list_studies` lists the workspace's studies and `query_log` with
-  `filter: {study: <id>}` reads one. A new root `question` links the earlier study's
-  `conclusion` or `question` with `links: {builds_on: <id>}` so the lineage stays
-  visible; every other link, citation and check outcome stays inside the new study's
-  own runs.
+  `filter: {study: <id>}` reads one. A new study's root `question` links the earlier
+  study's `conclusion` or `question` with `links: {builds_on: <id>}` so the lineage
+  stays visible, whereas a follow-up question inside the current study omits `builds_on`
+  (or uses `links: {reframes: <id>}` with `reframe` when replacing an earlier question);
+  every other link, citation and check outcome stays inside the study's own runs.
 - **Hypothesis**, one per competing answer (`links: {question: <id>}`), each with the
   `refuting_prediction` that would show it wrong. When a hypothesis grows out of a
   surprising result or combines earlier ideas, include
@@ -53,13 +61,13 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
   apparatus's inputs, a table's columns), with numbers, `+ - * / ^`, parentheses, `pi`
   and `sqrt exp log abs min max`; a threshold is a `max` or `min`. A formula in the
   data's own names can be drawn against every reading.
-- **An assumption the result rests on** is a Hypothesis too, when the input does not
-  settle it: a number written without a unit, which of two files is the reference, a
-  calibration taken as given. Its claim is the reading you work from and its
-  `refuting_prediction` what would show it wrong. The person then has something to
-  contest in the Science log, and their answer, or the data's, is its `set_status`
-  (`supported` or `refuted`, with the reason). An assumption left inside a sentence of
-  an experiment's method is one nobody was asked about.
+- **A physical or measurement assumption the result rests on** is a Hypothesis too, when
+  the input does not settle it: a number written without a unit, which of two files is
+  the reference, a calibration or boundary condition taken as given. Its claim is the
+  reading you work from and its `refuting_prediction` what would show it wrong. The
+  person then has something to contest in the Science log, and their answer, or the
+  data's, is its `set_status` (`supported` or `refuted`, with the reason). An assumption
+  left inside a sentence of an experiment's method is one nobody was asked about.
 - **Size.** The claims set it. A claim that one approach beats another needs each
   approach tried under shared conditions (the same inputs, seeds or settings), often
   enough that the difference stands out from the run-to-run spread; a single trial
