@@ -8,6 +8,6 @@ You have the science log (`log_entry`, `set_status`, `link`, `query_log`, `list_
 shown in the Science log tab with live `study://` dashboards (`create-dashboard`).
 `log_entry` covers fields only; `run-a-study` holds how questions, hypotheses,
 `objective` and `evidence` checks, experiments, observations, conflicts and conclusions
-connect. `planning` and `experimental-design` frame competing hypotheses and trust checks
-in Plan Mode (`plan_enter`, `plan_update`, `plan_exit`), and `run_workflow` (`isolate: true`)
-runs each hypothesis on its own branch.
+connect. `planning` and `experimental-design` frame competing hypotheses and checks in
+Plan Mode (`plan_enter`, `plan_update`, `plan_exit`); separable hypotheses or batches
+run on isolated `run_workflow` (`isolate: true`) branches.

@@ -81,7 +81,13 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
 
 A **Check** (`type: check`, `links: {serves: <question | hypothesis | experiment>}`)
 states what has to hold before the run that decides it, so the criterion is fixed in
-advance rather than bent to fit what came back.
+advance rather than bent to fit what came back. Declaring `check` entries in the log
+happens before sending the run (`declared_after_run: false`), whereas *executing*
+calibration, synthetic `known_case`, reference, or sensitivity checks tests how far the
+run's outputs can be trusted: they are `check` entries (`role: "evidence"`), not
+competing `hypothesis` branches, and on scheduled or batch compute (`size-a-run`) they
+run alongside the pilot or real run or on its outputs before reading the answer, never
+holding back a cheap pilot on the real problem.
 
 - **Two roles (`role`).** An `objective` check is a target the result is asked to meet
   (from the person's request or the approved plan); a pure hypothesis test ("does X
@@ -193,9 +199,13 @@ that each need their own test, independent inputs, many trials.
   an interval, a fitted model) runs in the agent's own code, with its seed recorded
   when it is random, and that call is the Evidence's `analysis_call`. `strength` is
   honest, including when the sample is too small to separate two hypotheses.
-  `set_status` records a hypothesis's fate (supported, refuted, superseded) and the
-  reason. A branch's own results are analyzed in the branch, even when the merge will
-  compare all of them.
+  `set_status` records a hypothesis's fate (`supported`, `refuted`, `superseded`) and
+  closes each `experiment` as soon as its intended runs are logged (`done`) or when a
+  planned experiment is dropped without running (`abandoned`), with the reason — because
+  recording the first observation moves an experiment from `planned` to `running`, only
+  an experiment with further runs still to come stays `running`. A branch's own results
+  are analyzed and its completed experiments marked `done` in the branch before it
+  returns, even when the merge will compare all branches.
 
 ## Changes of course
 
@@ -240,11 +250,12 @@ outcome, or `unvalidated` states what went unchecked and why. A failing `evidenc
 check does not block a Conclusion — it is evidence the conclusion cites and discusses.
 A comparison shows as a chart from the measurements, not as prose alone.
 
-A written Conclusion does not change what came before it. The question still reads
-`open` and an experiment `running` in the Science log until `set_status` records how
-each ended (the question `answered`, a hypothesis `supported` or `refuted`, an
-experiment `done` or `abandoned`); the Conclusion's result lists the ones still
-waiting (`not_closed`). A study the person reads as concluded has none.
+A written Conclusion does not change what came before it. Any question, hypothesis or
+experiment not yet settled keeps its prior status in the Science log until `set_status`
+records how each ended (the question `answered`, each remaining hypothesis `supported`
+or `refuted`, any remaining experiment `done` or `abandoned`); the Conclusion's result
+lists the ones still waiting (`not_closed`). A study the person reads as concluded has
+none.
 
 ## Views
 
