@@ -1,7 +1,7 @@
 ---
 name: size-a-run
 title: Size a run with pilots
-description: Read before planning or sending any job for a site's scheduler, whatever the job is for. Pilots prove a run works at the site, with its live view open, and measure the rate that sizes the real run — unless recorded past runs (runs_read) already supply the evidence needed to size the run or skip pilots outright.
+description: Read before planning or sending any job for a site's scheduler, whatever the job is for. Pilots prove a run works at the site, with its live view open, and measure the rate that sizes the real run — unless recorded past runs (runs_read) already supply the evidence needed, or the whole run is already about the size of a pilot.
 ---
 # Size a run with pilots
 
@@ -19,6 +19,17 @@ each one's input setting its own cost, is several real runs: each is sized
 this way before it is sent, from pilots of its own work or of work that
 costs the same per unit. Sizing one from its own first steps once it runs
 sizes it from nothing.
+
+Pilots only pay for themselves when the real run is much larger or longer
+than a pilot — enough that getting its node count or walltime wrong would
+waste substantial queue time or allocation. When the whole real run fits on
+a small allocation and finishes in roughly the length of a pilot itself,
+running multi-size scaling pilots spends more queue waits and node-hours
+than the work they are trying to size. In that case the real run is its own
+pilot: send it once on a sensible small allocation, with a margin on its
+walltime limit, watch its opening and pace the way a pilot is watched
+(cancel early if anything is wrong or it is far slower than expected), and
+let its recorded timings serve as evidence for larger runs later.
 
 So the pilots are usually the first jobs at the site when no comparable past
 runs exist. A pilot's cost includes the queue wait for its nodes, not only the
@@ -123,7 +134,8 @@ settle it. Which check settles what:
   application that cannot split it across more than one of the site's units
   has one size and one
   pilot, and that pilot's rate sets how long to hold the real run.
-- For one that can, the pilots are a few small sizes, all on more than one
+- For one that can, when the real run is large enough that scaling pilots pay
+  for themselves, the pilots are a few small sizes, all on more than one
   unit (going from one unit to two changes how the work communicates),
   usually doubling (2, 4, 8 of the site's units), at least one more than
   the scaling model has unknowns, so the pilots check the fit as well as make
