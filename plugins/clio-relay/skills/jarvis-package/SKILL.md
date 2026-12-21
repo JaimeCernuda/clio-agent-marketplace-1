@@ -184,14 +184,14 @@ the run"), so the person and you can check the run as it goes.
   view while the run can still change. File locks or open-for-write marks can
   stop a reader; for HDF5, `HDF5_USE_FILE_LOCKING=FALSE` turns off the locks,
   not the marks. The package declares how the view follows before the first
-  pilot, from the source or documentation or a small run; the pilot then
+  pilot, from the source or documentation; the pilot (`size-a-run`) then
   shows it following at size.
 - A state over a space is shown where the case puts it: in its coordinates and
   units, on its mesh. Where the program writes in its own index order, with
   axes reordered, or one piece per process or device, the reader or package
   code maps it back and places each piece where it lies, with no gap or
-  overlap the case lacks. A small run split as the real one is shows whether
-  the pieces join.
+  overlap the case lacks. A pilot split as the real run is (`size-a-run`) shows
+  whether the pieces join.
 - A program may write its state more than one way (several outputs, or a
   request it takes while running to write one now); its documentation names
   its outputs and its source shows the requests it takes. Changing the

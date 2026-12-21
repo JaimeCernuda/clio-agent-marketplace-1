@@ -27,10 +27,8 @@ Five linked surfaces can fail:
   or explicit proposals.
 - **Construction**: files are complete for the target site's interpreter
   (`jarvis.python_version` when run through Relay) and program release, with no
-  hidden placeholders, undefined references or invented inputs. When a pilot
-  precedes a batch run, it exercises every stage end-to-end on a small
-  representative slice at the node's parallelism in a few minutes rather than
-  packing full-domain halos or parameter sweeps into a long walltime cap.
+  hidden placeholders, undefined references or invented inputs.   Pilot sizing and when checks run relative to pilots and batch runs follow
+  `size-a-run`.
   Execution governance — package digest review, job/spend approval (`spend.ask`),
   scheduler requeue policy, and filesystem/credential isolation — belongs to
   Relay and the scheduler, never custom containment, mount-checking, or

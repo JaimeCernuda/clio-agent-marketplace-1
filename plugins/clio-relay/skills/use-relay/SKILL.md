@@ -47,7 +47,9 @@ written. That is the ordinary case, and it takes one call:
 3. `run(site=..., spec={"package": {"name": "<repo>.<package>",
    "parameters": {...}}})`. The script runs on a compute node; what it printed
    is in `run.log`, and `clio-run-result.json` records the parameters, the
-   command and how long it took.
+   command and how long it took. Read `size-a-run` before planning or sending
+   jobs: pilot sizing and when checks run relative to pilots and runs belong to
+   `size-a-run`.
 
 The next case is step 3 again with other parameters. A changed script is step
 2 with `force=true`. Another script of the same work is step 2 with the same

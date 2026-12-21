@@ -80,14 +80,12 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
 ## Checks
 
 A **Check** (`type: check`, `links: {serves: <question | hypothesis | experiment>}`)
-states what has to hold before the run that decides it, so the criterion is fixed in
-advance rather than bent to fit what came back. Declaring `check` entries in the log
-happens before sending the run (`declared_after_run: false`), whereas *executing*
-calibration, synthetic `known_case`, reference, or sensitivity checks tests how far the
-run's outputs can be trusted: they are `check` entries (`role: "evidence"`), not
-competing `hypothesis` branches, and on scheduled or batch compute (`size-a-run`) they
-run alongside the pilot or real run or on its outputs before reading the answer, never
-holding back a cheap pilot on the real problem.
+writes down what has to hold before the run that resolves it (`declared_after_run:
+false`), so the criterion is fixed in advance rather than bent to fit what came back.
+Calibration, synthetic `known_case`, reference, and sensitivity checks test how far a
+method's outputs can be trusted: they are `check` entries (`role: "evidence"`), not
+competing `hypothesis` branches. When checks run relative to pilots and runs on a
+compute site belongs to `size-a-run`.
 
 - **Two roles (`role`).** An `objective` check is a target the result is asked to meet
   (from the person's request or the approved plan); a pure hypothesis test ("does X
@@ -200,12 +198,10 @@ that each need their own test, independent inputs, many trials.
   when it is random, and that call is the Evidence's `analysis_call`. `strength` is
   honest, including when the sample is too small to separate two hypotheses.
   `set_status` records a hypothesis's fate (`supported`, `refuted`, `superseded`) and
-  closes each `experiment` as soon as its intended runs are logged (`done`) or when a
-  planned experiment is dropped without running (`abandoned`), with the reason — because
-  recording the first observation moves an experiment from `planned` to `running`, only
-  an experiment with further runs still to come stays `running`. A branch's own results
-  are analyzed and its completed experiments marked `done` in the branch before it
-  returns, even when the merge will compare all branches.
+  marks a dropped `experiment` `abandoned` (or `superseded`), with the reason; an
+  experiment's `running`, `awaiting_verdict`, and `done` states come automatically from
+  its run records and verdicts. A branch's own results are analyzed in the branch before
+  it returns, even when the merge will compare all branches.
 
 ## Changes of course
 
@@ -230,8 +226,8 @@ that each need their own test, independent inputs, many trials.
   its conclusion. In a workflow a fork with a note naming the new question pursues it.
   The Conclusion answers the question the study ended with.
 - **Stopping early.** When the person asks to stop before the target is met,
-  `set_status` settles open hypotheses and experiments as they stand, without a standing
-  conclusion that claims an unmet target was reached.
+  `set_status` settles open hypotheses (and marks any unrun experiments `abandoned`) as
+  they stand, without a standing conclusion that claims an unmet target was reached.
 
 ## The conclusion
 
@@ -250,12 +246,11 @@ outcome, or `unvalidated` states what went unchecked and why. A failing `evidenc
 check does not block a Conclusion — it is evidence the conclusion cites and discusses.
 A comparison shows as a chart from the measurements, not as prose alone.
 
-A written Conclusion does not change what came before it. Any question, hypothesis or
-experiment not yet settled keeps its prior status in the Science log until `set_status`
-records how each ended (the question `answered`, each remaining hypothesis `supported`
-or `refuted`, any remaining experiment `done` or `abandoned`); the Conclusion's result
-lists the ones still waiting (`not_closed`). A study the person reads as concluded has
-none.
+A written Conclusion does not change what came before it. Any question or hypothesis
+not yet settled keeps its prior status in the Science log until `set_status` records
+how each ended (the question `answered`, each remaining hypothesis `supported` or
+`refuted`, and any unrun experiment `abandoned`); the Conclusion's result lists the
+ones still waiting (`not_closed`). A study the person reads as concluded has none.
 
 ## Views
 
