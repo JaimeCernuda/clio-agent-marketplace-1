@@ -26,8 +26,9 @@ noise.
 
 Opening a study before the first run puts four entries on record in order — the root
 `question`, the initial `hypothesis` (`links: {question}`), the `check` entries
-(`objective` and `evidence`, `links: {serves}`) that fix what counts as meeting a target
-and trusting the answer, and the initial `experiment` (`links: {hypothesis}`) — before
+(`links: {serves}` — `role: "objective"` only when the person set a target for the
+result to reach, `role: "evidence"` for trusting the measurement, method or model)
+and the initial `experiment` (`links: {hypothesis}`) — before
 any measurement or simulation call runs (inspecting apparatus metadata or reading
 `list_studies` / `query_log` is read-only scouting, not a run). Writing checks before
 the calls their observations cite keeps `declared_after_run` false, and logging each
@@ -45,12 +46,17 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
 - **Question** (`log_entry`, `type: question`): the statement and its scope. A limit
   the person gave on what the study may spend lives on this root question as `budget`
   (amount and unit), and every Observation then carries its `cost`.
-- **Building on an earlier study.** When a question continues prior work in the same
-  workspace, `list_studies` lists the workspace's studies and `query_log` with
-  `filter: {study: <id>}` reads one. A new study's root `question` links the earlier
-  study's `conclusion` or `question` with `links: {builds_on: <id>}` so the lineage
-  stays visible, whereas a follow-up question inside the current study omits `builds_on`
-  (or uses `links: {reframes: <id>}` with `reframe` when replacing an earlier question);
+- **Building on an earlier study, or continuing this one.** When a question continues
+  prior work in another conversation of the workspace, `list_studies` lists the
+  workspace's studies and `query_log` with `filter: {study: <id>}` reads one; the new
+  study's root `question` links the earlier study's `conclusion` or `question` with
+  `links: {builds_on: <id>}` so cross-study lineage stays visible. Inside the current
+  study, testing a revised method, added control or rival idea for the same question
+  adds a new `hypothesis` (`links: {question: <root_id>, arises_from: [...]}`) rather
+  than an unlinked `question`, and when new evidence overturns or refines an earlier
+  `conclusion` on that question, `set_status` marks the old conclusion `superseded` and
+  the updated `conclusion` uses `relation: "replaces"` (writing a new `question` with
+  `links: {reframes: <old_id>}` plus `reframe` only when the question itself changes);
   every other link, citation and check outcome stays inside the study's own runs.
 - **Hypothesis**, one per competing answer (`links: {question: <id>}`), each with the
   `refuting_prediction` that would show it wrong. When a hypothesis grows out of a
@@ -66,8 +72,12 @@ alongside the revised hypothesis (`arises_from`) and fresh confirmation run that
   the reference, a calibration or boundary condition taken as given. Its claim is the
   reading you work from and its `refuting_prediction` what would show it wrong. The
   person then has something to contest in the Science log, and their answer, or the
-  data's, is its `set_status` (`supported` or `refuted`, with the reason). An assumption
-  left inside a sentence of an experiment's method is one nobody was asked about.
+  data's, is its `set_status` (`supported` or `refuted`, with the reason). Even when
+  scouting or a question to the person settles such an unstated unit or convention
+  before the first run, recording it as a `hypothesis` and setting its status from that
+  confirmation keeps the assumption visible in the log rather than buried in prose or
+  `scope` text. An assumption left inside a sentence of an experiment's method is one
+  nobody can inspect.
 - **Size.** The claims set it. A claim that one approach beats another needs each
   approach tried under shared conditions (the same inputs, seeds or settings), often
   enough that the difference stands out from the run-to-run spread; a single trial
@@ -87,13 +97,18 @@ method's outputs can be trusted: they are `check` entries (`role: "evidence"`), 
 competing `hypothesis` branches. When checks run relative to pilots and runs on a
 compute site belongs to `size-a-run`.
 
-- **Two roles (`role`).** An `objective` check is a target the result is asked to meet
-  (from the person's request or the approved plan); a pure hypothesis test ("does X
-  follow law Y?") has no target to tune toward and uses `evidence` checks alone. An
-  `evidence` check tests how far the answer can be trusted — invariance when other
-  inputs vary, a held-out prediction at untuned settings, convergence with sample size
-  or resolution, or a reference law — and informs the conclusion whether it passes or
-  fails. A value the work was adjusted or tuned to hit is an `objective`, not
+- **Two roles (`role`).** An `objective` check is a substantive target on the phenomenon,
+  candidate or design that the person asked the result to reach (or confirmed when
+  proposed, such as finding settings whose output hits `T ± D`). Measurement,
+  characterization, comparison and hypothesis-testing questions ("how much X is in Y?",
+  "how does Y vary with X?", "does X follow law Y?") have no target on the result and
+  use `evidence` checks alone — including checks bound via `plan_item` to the approved
+  plan's acceptance checklist. An `evidence` check tests how far the measurement, method
+  or model can be trusted — a blank or noise control where genuine signal cannot appear,
+  a `known_case` recovery, data or partition accounting, invariance or sensitivity when
+  inputs or cutoffs vary, a held-out prediction at untuned settings, convergence with
+  sample size or resolution, or a reference law — and informs the conclusion whether it
+  passes or fails. A value the work was adjusted or tuned to hit is an `objective`, not
   `evidence`: hitting a tuned target shows reachability, while separate `evidence`
   checks test sensitivity, confounds and predictive validity. `unvalidated` on a
   conclusion is reserved for claims the apparatus or environment genuinely cannot reach
