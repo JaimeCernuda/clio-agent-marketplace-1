@@ -1,7 +1,7 @@
 ---
 name: size-a-run
 title: Size a run with pilots
-description: Read before planning or sending any job for a site's scheduler, whatever the job is for. The first jobs there are pilots, cheap runs that prove it works at the site, with its live view open, and measure the rate that sizes the real run.
+description: Read before planning or sending any job for a site's scheduler, whatever the job is for. Pilots prove a run works at the site, with its live view open, and measure the rate that sizes the real run — unless recorded past runs (runs_read) already supply the evidence needed to size the run or skip pilots outright.
 ---
 # Size a run with pilots
 
@@ -20,7 +20,37 @@ this way before it is sent, from pilots of its own work or of work that
 costs the same per unit. Sizing one from its own first steps once it runs
 sizes it from nothing.
 
-So the pilots are usually the first jobs at the site. A check, calibration
+So the pilots are usually the first jobs at the site when no comparable past
+runs exist. A pilot's cost includes the queue wait for its nodes, not only the
+compute it spends while running. On sites where waiting for a node takes hours
+— about 24 hours on a machine like Aurora — a pilot is far from cheap, and
+paying that wait again for work whose behaviour is already measured wastes a
+day before real work starts. Relay records finished runs automatically (unless
+turned off on the relay, or opted out for one run with `remember: false`) and
+shares them across agents on the same site. Before planning pilots, check
+`runs_read` for past runs of the same package or computation on this site or
+others. Matching is about what sets the work's cost: size, resolution,
+physics, outputs, package version, input fingerprint and byte size,
+decomposition, and the site and node profile from the resource graph. Decide
+from that typed evidence — and its explicit unknowns — whether past runs cover
+this problem closely enough to size the real run directly, project a changed
+problem size from their recorded scaling, or skip pilots outright; if
+`runs_read` reports `enabled: false` or returns nothing close enough, run
+pilots as usual. State in your plan which past records you relied on and why
+they apply. Records from another site can still inform sizing, but only after
+translating them through both sites' resource graphs (cores, memory,
+accelerators, interconnect and node facts), and the plan must state how sure
+that translation is and widen the margin accordingly.
+
+Skipping pilots does not skip their checks. Without a pilot ahead of it, the
+real run itself is the first time this invocation runs, so watch its opening
+the way a pilot would — startup, input read, first steps, outputs and live
+view — and cancel early if anything is wrong or its measured pace diverges
+from the projection. The real run's walltime limit still overprovisions
+(projected time times a margin that reflects how closely the past runs match
+and whether they came from this site or another).
+
+When pilots are needed, a check, calibration
 or reference case sent there as a job of its own costs a job and a queue
 wait. One that looks at the run's own input or outputs buys nothing: what it
 would find shows where a pilot or the real run first writes that part, a
@@ -258,6 +288,8 @@ settle it. Which check settles what:
   it runs is where the person agrees or picks another size, so that ask
   gives each size worth running with its projected time, what the site
   charges for it and how far you trust it. A report of the sizes in its
-  place leaves the run unsent until the person asks again. Record the
-  measured rates with the site, build, problem and resources, so that a
-  later run of the same can skip its pilots.
+  place leaves the run unsent until the person asks again. Relay records each
+  finished run's spec, resources, measured timings, pace, outcome and site
+  profile automatically (unless disabled on the relay or opted out via
+  `remember: false`), so later runs on the same site or across a swarm can size
+  from it or skip pilots.

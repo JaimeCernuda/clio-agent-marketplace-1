@@ -69,11 +69,12 @@ steps above.
 
 ## Reads never ask
 
-`describe`, `exec_read`, `files_read` and `packages_read` change nothing and
-never ask the person, so they suit planning. `describe` lists the sites,
-describes one (`site`) and observes a job or a service (`job`).
+`describe`, `exec_read`, `files_read`, `packages_read` and `runs_read` change
+nothing and never ask the person, so they suit planning. `describe` lists the
+sites, describes one (`site`) and observes a job or a service (`job`).
 `packages_read(site=..., match="lammps")` lists the packages the site's
-JARVIS root holds. `exec_read` runs one read-only command as an argument list
+JARVIS root holds. `runs_read` returns typed records of past runs when
+run-record memory is enabled. `exec_read` runs one read-only command as an argument list
 with no shell: listings and file reads, the scheduler's queries, a node's own
 state (`/proc`, `/sys`, `lscpu`, `free`), modules, quotas, `spack find` and
 JARVIS's reads. Anything else is refused and names `exec` as the next step.
