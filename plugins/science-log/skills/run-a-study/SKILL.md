@@ -1,45 +1,32 @@
 ---
 name: run-a-study
 title: Run a study
-description: Use when you answer a person's question by running something on data or a model - a measurement, an analysis, a simulation, a comparison - even a single run, so each claim in the answer can be traced to what was run. Not needed for reading files, setting up software or tools, or answering from what is already known.
+description: Use when running an analysis, measurement, simulation or comparison to answer a question, even in a single run. Also use when resuming a study, checking its results, correcting a reading, reconciling conflicts or writing the conclusion. Not needed for browsing files, setting up tools or answering from existing knowledge.
 keywords:
 - method
 - study
 - hypotheses
 - evidence
+- checks
+- conflicts
 ---
 
 # Run a study
 
-A study is the record of how a question was answered: what was asked, which answers
-were possible, what was run, what came back, and what it adds up to. The person reads
-it in the Science log tab and can follow any claim back to the calls that produced it.
-An answer that exists only in the chat can't be checked that way, which is why the
-work goes in the log as it happens rather than being summarized at the end.
-
-The log keeps the record; it doesn't judge it. What to run, what counts as enough and
-what the results mean are your calls, and the entries say why you made them.
-
-## What belongs in it
-
-Entries are about the thing being studied: the sample, system, model or data, and how
-far the measurement or method can be trusted. Installing software, writing wrapper
-scripts, moving files and submitting jobs are how the work gets done, not what it
-found. Leaving them out keeps the scientific argument readable.
+The Science log lets the person follow a claim back to the calls that produced it.
+Recording the work as it happens shows what you knew when you made each decision.
+What matters is what you learned and how far it can be trusted, not the steps it
+took to set up the tools.
 
 ## The shape of a study
 
-`log_entry` writes one entry. Its description lists every type's exact fields and
-links. In plain words:
+`log_entry` writes an entry. Its description lists the fields and links for each kind:
 
 - **question**: what the person asked, and its scope. A limit they set on what the
   study may spend is its `budget`.
 - **hypothesis**: one possible answer, with the result that would show it wrong
-  (`refuting_prediction`). A wrong answer that can be ruled out is more useful than a
-  vague one that can't. When the question has several plausible answers, write one
-  hypothesis for each. An assumption the result depends on and the input doesn't
-  settle (a unit, a reference, a setting taken as given) is also a hypothesis, so the
-  person can see it and contest it.
+  (`refuting_prediction`). Separate hypotheses let the reader weigh alternatives.
+  An unsettled assumption the answer depends on is worth testing the same way.
 - **check**: something that has to hold for the result to be trusted or accepted,
   written down before the run that decides it (more below).
 - **experiment**: how a hypothesis will be tested, and how many runs it needs.
@@ -48,32 +35,17 @@ links. In plain words:
   `refutes`), and how strong that is.
 - **conclusion**: the answer, each claim citing the entries it rests on.
 
-Write them roughly in that order, each as soon as it's true. The question, hypotheses,
-checks and the first experiment come before the first run: deciding what would count
-as an answer after seeing the numbers is what the record exists to prevent. Looking
-around first (listing files, reading metadata, `list_studies`, `query_log`) isn't a
-run and can come before.
-
-For a question that builds on an earlier study in this workspace, `list_studies` finds
-it and the new question links to it with `builds_on`.
+Looking at the inputs can help frame the question. Recording the possible answers,
+checks and experiment before the run shows that the results didn't decide what
+would count. For work already under way, `query_log` reads the study across branches.
+`list_studies` finds earlier studies a new question can link to with `builds_on`.
 
 ## Checks
 
-A check states, before the run, what result would count. Its outcome is copied from
-the run's own output, never from your summary of it, so it records what actually came
-back. The log notes when a check was written after the run it cites.
-
-Each check has a `role`:
-
-- `evidence`: is the measurement, method or model trustworthy here? Examples are a
-  control where no signal should appear, a case with a known answer, a sensitivity
-  test (does the answer move when a setting that shouldn't matter is changed?),
-  agreement between two independent methods, or convergence as resolution or sample
-  size grows. A failing evidence check doesn't block the conclusion; it is something
-  the conclusion reports.
-- `objective`: a target the person asked the result to reach. Most questions that
-  ask "how much", "how does it vary" or "is it true" have no target; their checks
-  are all `evidence`.
+The `role` depends on the question. An `objective` is a target the person asked the
+result to reach. An `evidence` check asks whether the result can be trusted, for
+example by comparing with a known answer or an independent method. A study without
+a target can rely entirely on evidence checks.
 
 `method` says what decides the check and which field of its output holds the verdict.
 `basis` says where the criterion and its numbers came from (the person, the approved
@@ -81,21 +53,25 @@ plan, a specification, a paper, an instrument's stated precision, a pilot run). 
 threshold with no source can't be defended later. When the approved plan has an
 acceptance checklist, `plan_item: n` makes line n the check's statement.
 
-To record an outcome, the run has to return a verdict the log can read: true or false,
-`"pass"`, `"fail"` or `"inconclusive"`, or a command's exit code. If a tool returns raw
-numbers, compute the verdict in a short script whose result carries it. The
-observation then links the check and points at that field with
-`outcome: {call, field}`.
+The observation's `check` link and `outcome: {call, field}` go together. The log
+copies the verdict from the cited output: true or false, `pass`, `fail` or
+`inconclusive`. For raw numbers, a calculation can return the verdict alongside
+the values. An exit code works only when it answers the check itself.
 
-Checks aren't edited. A changed criterion is a new check that `supersedes` the old
-one. Waiving a check asks the person. Something nothing here can check goes in the
-conclusion's `unvalidated` list with the reason, rather than behind a check that
-can't really be run.
+**Did the result miss the criterion, or did the read stop short?** A measured
+miss is a `fail`. A partial read gives no verdict yet. Finishing the read or
+checking another source for the same run can supply the missing evidence.
+It's still the same run, not a repeat or a conflict. If the assessment itself
+finishes but can't decide, its `inconclusive` verdict says that.
+
+Changing the criterion is different from correcting a reading. A new check that
+`supersedes` the old one preserves what was agreed before seeing the result.
 
 ## Runs and what they show
 
-Log each run as an observation when it lands, including pilots, failures and runs
-that disagree. A record of only the runs that worked overstates the result.
+A record of only the runs that worked overstates the result. Each run, including
+a pilot or a failure, gets its own observation. When there's no verdict yet, the
+observation can describe what came back without a `check` link or `outcome`.
 
 - `from_calls` cites the calls behind it (every tool result carries its `call:`
   reference).
@@ -105,10 +81,10 @@ that disagree. A record of only the runs that worked overstates the result.
   mistyped.
 - `cost` records what the run spent when the question has a budget.
 
-Evidence interprets observations. Run the analysis (a mean, an interval, a fit, a
-paired comparison) in your own code and cite that call as `analysis_call`.
-`export_measurements` writes the logged values to a data file for it. Be honest in
-`strength`: if the sample is too small to separate two hypotheses, say so.
+Evidence interprets observations. `export_measurements` writes the logged values
+to a data file for analysis. Citing the calculation as `analysis_call` lets the
+reader trace the result. A sample too small to separate two hypotheses is a
+reason to call the `strength` inconclusive.
 
 How many runs a claim needs depends on the claim. Saying one approach beats another
 needs both run under the same conditions, often enough that the difference stands out
@@ -116,45 +92,56 @@ from run-to-run spread. A claim about a trend needs measurements across its rang
 When the sample is too large for one conversation, hand batches to children or
 workflow steps (see `coordinate-scientific-work`); each logs its own observations.
 
-`set_status` records how things ended: a hypothesis `supported`, `refuted` or
-`superseded`, and an experiment you dropped `abandoned`, each with the reason.
+## Corrections and disagreements
+
+If the complete output shows you logged a wrong verdict, record the corrected
+observation against the same check, citing that output. Then
+`set_status(old_observation_id, "superseded", reason)` keeps the mistake visible
+without counting it as another result. The reason names the correction and what
+was misread. A later run passing doesn't undo a real failure: both count, so
+`mixed` can be the right result.
+
+When comparable results disagree beyond their uncertainty, a `conflict` links them
+with `between`. While the difference is unexplained, leave it open and say how it
+limits the answer. If later evidence reconciles the results, use
+`set_status(conflict_id, "resolved", reason)` with the evidence and why it explains
+the difference. Describing a resolution doesn't change the status, and resolving
+a conflict doesn't change the check's outcomes.
 
 ## When the course changes
 
-- **A surprise.** A result no hypothesis expected is a new hypothesis, linked with
-  `arises_from` to what prompted it and tested by its own experiment. Writing it
-  straight into the conclusion would leave it untested.
-- **Disagreement.** When runs or methods disagree beyond their spread, a `conflict`
-  entry (`between`) keeps both visible. Say in the answer how many runs agreed.
+- **A surprise.** A new explanation for an unexpected result is a hypothesis,
+  linked with `arises_from` to what prompted it. Its own experiment can test it
+  before the answer relies on it.
 - **A different question.** When the question itself turns out to be the wrong one, a
   new question linked with `reframes`, plus a `reframe` entry giving the reason,
   records the change. The conclusion answers the question the study ended with.
-- **Stopping early.** When the person stops the work, settle each open hypothesis and
-  experiment with `set_status` as it stands, and don't claim more than was shown.
+- **Stopping early.** `set_status` can mark a dropped experiment `abandoned` with
+  the reason, so the reader can tell it apart from a completed experiment.
 
 ## The conclusion
 
-One conclusion answers the question. Each claim cites its entries, and a number cites
-the analysis call it came from. `confidence` and `caveats` say how sure it is and why.
-`relation` says whether it answers the question, shows its premise was wrong, or
-replaces an earlier conclusion. `unvalidated` lists what couldn't be checked here.
-`caveats` also name what the method can't see by design, such as values below what it
-resolves or cases outside the range it looked at, because a reader assumes a result
-covers everything unless told where it stops.
+Before answering, compare the checks and open conflicts in `query_log` with the
+observations behind them. A failed evidence check limits what you can claim.
+Each active check in scope needs an outcome, and each objective needs a claim
+citing a passing observation. If a check can't be completed, `set_status` with
+`waived` asks the person to waive it. When no evidence check gave a pass or fail,
+the log needs `unvalidated` to explain what couldn't be checked and why. That
+explanation doesn't waive an open check.
 
-The log refuses a conclusion while a check in scope has no outcome, unless
-`unvalidated` explains it. An objective check also needs a claim citing a passing run.
-This keeps a stated answer from skipping what was agreed would decide it. After the
-conclusion, settle what is still open (`not_closed` in its result lists it): the
-question `answered`, and each hypothesis `supported` or `refuted`.
+The `conclusion` answers the question in the log. Each claim cites its entries,
+and a number cites its analysis call. `relation` says whether the answer addresses
+the question, refutes its premise or replaces an earlier conclusion. `confidence`
+and `caveats` explain how sure you are, including what the method can't detect or
+what lies outside the range studied.
 
-Show a comparison or trend as a chart, not just prose: a dashboard built with
-`create-dashboard` and attached as a `view` entry. Its charts can read
+An accepted conclusion's `not_closed` lists undecided questions and hypotheses,
+not conflicts. `set_status` records the decision and why: a question `answered`,
+a hypothesis `supported`, `refuted` or `superseded`. Reading back with `query_log`
+shows whether the record matches the answer. A saved report is separate: the
+person can choose **Write report** in the Science log to create it from the record.
+
+For a comparison or trend, a chart can make the evidence easier to see. A dashboard
+built with `create-dashboard` attaches as a `view` entry. Its charts can read
 `study://<study>/measurements`, `/entries` or `/checks` and update as entries arrive.
 The study id is the root question's id.
-
-## Reading it back
-
-`query_log` returns what the study holds across every branch. Use it to decide the next
-step, to answer "where does this stand?" from the record rather than memory, and to
-assemble the conclusion.

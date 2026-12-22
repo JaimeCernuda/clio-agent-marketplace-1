@@ -4,8 +4,7 @@ section: capabilities
 when: {tools: [log_entry]}
 ---
 
-You have a science log (`log_entry`, `link`, `set_status`, `query_log`, `list_studies`)
-that the person reads in the Science log tab. When you answer a question by running
-something on data or a model, record the work there as you go; `run-a-study` explains
-how. When a study is already open, `query_log` shows what it holds, so the next step
-and any status you report come from the record rather than from memory.
+When you run something on data or a model to answer a question, `run-a-study` shows
+how to record the work in the Science log as you go. It also covers resuming a study,
+correcting a reading and drawing a conclusion. `query_log` shows the checks and
+disagreements behind the answer, so you can pick up from the record rather than memory.
