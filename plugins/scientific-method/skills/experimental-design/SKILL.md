@@ -33,9 +33,13 @@ a step of it survives a tool change.
 - **Size.** The number of replicates needed to detect the effect of interest
   follows from the expected scatter, not from a convenient or traditional
   number.
-- **Acceptance criterion, fixed in advance.** For a comparison, what counts as
-  a difference is defined before collecting data; a criterion chosen after
-  seeing the results does not test the hypothesis.
+- **Acceptance criterion, fixed in advance.** What counts as a passing result
+  or a meaningful difference is stated before collecting data; a criterion
+  chosen after seeing the results does not test the hypothesis. With the
+  science log, state each criterion as a `check` entry (`role: objective` for a
+  target the work is asked to meet, `role: evidence` for a test of whether the
+  result is trustworthy) and record in `basis` where the criterion and any
+  numbers in it came from before running.
 - **Confounds.** Batch, location, operator, instrument and time effects are
   detected or excluded by design: randomization, blocking, replication across
   batches.
