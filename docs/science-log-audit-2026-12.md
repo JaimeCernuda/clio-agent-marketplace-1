@@ -260,3 +260,14 @@ commands, and the `study-not-opened` injection is redundant with the hook.
   choice, not by a mode default. Answers to `ask_user` now record whether the person
   took the option the asker recommended, so approval of the agent's choice isn't
   reported as the person's choice.
+
+## Reading and reconciling results (science-log 1.5.2)
+
+The guide now covers returning to a study as well as starting one. A partial read
+isn't a failed measurement. If a misread already counted, the corrected observation
+can supersede it without hiding a genuine failure. Resolving a conflict records
+why the results now agree; it doesn't change the outcomes behind a check.
+
+The earlier gate summary needs one correction: `unvalidated` explains missing
+validation, not a missing outcome for an active check. A conclusion and a saved
+report are separate: the person starts the report from the Science log.
