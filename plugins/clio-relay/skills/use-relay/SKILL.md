@@ -1,7 +1,7 @@
 ---
 name: use-relay
 title: Using relay's compute sites
-description: Use this skill to run jobs, commands, file transfers or services on the person's compute sites through relay. It says how to find the sites and how to get each site's own guide.
+description: Use this skill when the work or the data is on a cluster or other compute site the person names, to run jobs, commands, file transfers or services there through relay. It says how to find the sites and how to get each site's own guide.
 ---
 
 # Using relay's compute sites
@@ -22,8 +22,7 @@ reaches the site without any of those. When relay cannot reach a site,
 that is the person's to fix, and a retry meets the same refusal. Software on
 a site is installed by JARVIS through relay, from the site's Spack, modules
 and MPI, so JARVIS can track it; the site's system packages (`apt`, `dnf`)
-are its admins'. A site the person names that `describe` does not list is one
-they add on the Compute page; relay's tools do not add, edit or remove sites.
+are its admins'.
 
 ## Work on a site runs as a package
 
