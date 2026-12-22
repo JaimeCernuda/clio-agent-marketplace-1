@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
 ### Added
 
 - paper-twin 1.0.0: reconstructs a scientific paper from its described method as a five-view marimo app (`Paper twin`, `Validation`, `Assumptions`, `Findings` and `Guide`) backed by the science log, and audits its mathematics, internal agreement, deposited data and reference list; requires `marimo`, `science-log`, `documents` and `literature`. `build-paper-twin` separates claims reading from method reading, declares checks before rebuilding, records unstated assumptions and fitted objectives, runs slow computations as background tasks, and supports standalone HTML-Wasm export. `audit-paper` runs four check-backed passes alongside a twin, alone on one paper, or across a set of papers via a workflow, shipping `generator_test.py`, `compare_references.py` and `annotate_pdf.py`.
