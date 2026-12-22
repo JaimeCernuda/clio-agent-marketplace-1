@@ -55,6 +55,7 @@
 
 ### Changed
 
+- clio-relay 1.6.304: server: relay 2.0.9. Work on a site is a JARVIS package run; Compute's ChoicePicker and TextFields fit the kernel catalog; worker site-serve starts; Stop shows for clients before clio-schemas 0.9.12.
 - `abaqus` 0.7.0: requires `visuals`. `abaqus-visualization` keeps `odb_to_glb.py`, which
   takes the exporter's path as `--exporter` instead of importing a copy beside it; the
   copies of `fea_glb.py` and `render_view.py` in it are deleted. Its skills, prompt
