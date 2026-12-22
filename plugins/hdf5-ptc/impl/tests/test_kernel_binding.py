@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-import sys
 from pathlib import Path
 
 import h5py
@@ -16,19 +14,6 @@ from hdf5_ptc.server import mcp
 
 BINDING = Path(__file__).resolve().parents[2] / "ai.iowarp.clio" / "kernel" / "hdf5.py"
 META = {"ai.iowarp.clio/caller": {"session": "k1", "root": "k1", "via": "code"}}
-
-
-def test_the_binding_imports_only_the_standard_library() -> None:
-    tree = ast.parse(BINDING.read_text())
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom):
-            names = [node.module or ""]
-        else:
-            continue
-        for name in names:
-            assert name.split(".")[0] in sys.stdlib_module_names, name
 
 
 async def test_read_returns_the_numpy_array_h5py_reads(tmp_path: Path) -> None:

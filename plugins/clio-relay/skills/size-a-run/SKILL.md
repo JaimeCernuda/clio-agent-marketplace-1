@@ -14,16 +14,22 @@ them, open and followed as the pilot writes it (see `use-relay`, "A view of
 the run"). And it measures how long a
 unit of the application's work takes at its size. A scaling model fitted to
 the pilots gives what the real run needs; the pilots don't run at the real
-run's size.
+run's size. Work made of several computations sent as jobs of their own,
+each one's input setting its own cost, is several real runs: each is sized
+this way before it is sent, from pilots of its own work or of work that
+costs the same per unit. Sizing one from its own first steps once it runs
+sizes it from nothing.
 
 So the pilots are usually the first jobs at the site. A check, calibration
 or reference case sent there as a job of its own costs a job and a queue
-wait; when the pilots' output or a local run answers it, that job buys
-nothing. Nor does it spare the pilots anything: what it would find shows
+wait. One that looks at the run's own input or outputs buys nothing: what it
+would find shows where a pilot or the real run first writes that part, a
+part later than the pilots reach included, and that run is cancelled there
+if it is wrong, at about the check's cost and with no queue wait or startup
+of its own. Nor does it spare the pilots anything: what it would find shows
 in a pilot as soon as it would in that job, and the pilot is cancelled
 there, so at their small sizes the pilots lose little more than the check
-costs, and waiting for it adds its queue wait and startup to theirs. Anything that does need the site to find out can run inside a
-pilot, alongside the application, so one job gives both answers.
+costs, and waiting for it adds its queue wait and startup to theirs.
 What the pilots wrote by the time they end answers whether the application
 runs there, what memory it holds, whether its outputs read as expected for
 what each ran (a part of the run it did not reach shows nothing yet) and
@@ -64,14 +70,15 @@ settle it. Which check settles what:
   where it costs least: on the person's machine when the application runs
   there, already installed or from a release its makers publish for that
   system (its own download and install pages say which), otherwise at the
-  site, where its length decides its place. One short next to a pilot runs
-  in a pilot's job, as one more step of its pipeline on the nodes it already
-  holds with the application built there, since a build made only for this
-  check costs more than the pilot that runs it anyway. One that is a run in
-  its own right (its length worked out from its size and the application's
-  rate, as for any run) is sized from the pilots like the real run and sent
-  with it, since its answer is needed only when the real run's outputs are
-  read. What the application builds from its input (a port, a material, a
+  site. There its length comes from its size and the application's rate, and
+  that rate is what the pilots measure, so before them its length is a guess:
+  put in a pilot's job, it runs ahead of or after the work the pilot is
+  there to time, and a guess too short spends the pilot's cap before that
+  work settles. So it goes with the real run, sized from the pilots' rate
+  like the real run: one short next to it as one more step of the real run's
+  pipeline, on the nodes it already holds, its length added to that job's
+  limit; one that is a run in its own right as a run of its own sent beside
+  it. Its answer is needed only when the real run's outputs are read. What the application builds from its input (a port, a material, a
   boundary) shows as it starts, in that run as in any other, and a wrong one
   is cancelled there.
 - A check at the real run's scale is the real run, read as it goes.
@@ -109,7 +116,12 @@ settle it. Which check settles what:
   It is worked out before any job, from what the application stores for
   each cell, member or particle (its source says) times how many each piece
   holds, against a unit's memory in the resource graph; a pilot confirms
-  it rather than finds it. A floor of one still starts them at two: whether more units finish it
+  it rather than finds it, so one that did its work without running out has
+  confirmed it, whatever memory counters the site keeps. Whether asking for memory reserves it is each
+  scheduler's own setting: some hold it for the job, others count only
+  cores and record the request without holding anything. A whole
+  (exclusive) node's memory is the job's either way, so a job that checks
+  for a reservation the site never makes fails before it starts. A floor of one still starts them at two: whether more units finish it
   sooner for what they charge is what the pilots measure, so every size is
   chosen at the start and none waits for another's result to justify it.
   The model projects from the pilots to the real run's size; the farther
@@ -136,14 +148,21 @@ settle it. Which check settles what:
   the application takes a request to end cleanly, its package's own `stop()`
   sends it and `cancel` runs that first (see `jarvis-package`); a step count or time limit set short in advance guesses where that is, so the
   input keeps the real run's length and the time limit is only a cap past
-  where it should settle, counted from the job's start: a step the job runs
-  before the application's own work (a reference case, a check) adds its
-  own length, worked out from its size and the application's rate as for
-  any run. Its rate is what ends it, so time a running pilot goes with nothing waking you on its rate is spent past where it settled. Where its package reports its steps, the rate is the pace relay reports
-  for it (see `use-relay`, "Long runs and failed runs"). A pilot killed early
+  where it should settle, counted from the job's start. Its rate is what ends it, so time a running pilot goes with nothing waking you on its rate is spent past where it settled. The pace relay reports for its package's steps shows
+    it moving (see `use-relay`, "Long runs and failed runs"); the unit whose
+    cost sizes the run is the step the real run repeats to its end. Where each
+    such step holds an inner loop whose length changes from one to the next (a
+    solve to a tolerance inside each time or geometry step), the first, started
+    cold, runs longest, so the pilot settles on the steps after it and its cap
+    reaches several of them. A pilot with no
+    step past when one was due, or whose residual is not falling, has
+    already answered: its log says why, and it is a failed pilot (below),
+    not one to wait out. A pilot killed early
   is fine; a pilot running long is the failure. Its view (see `use-relay`, "A
   view of the run") starts with it and shows the person and you that the
-  science looks right; it does not decide when the pilot ends. What a pilot
+  science looks right; it does not decide when the pilot ends. A pilot can
+  settle a few minutes after it starts, so a view opened after the rest of
+  its setup can find it already ending, with nothing shown moving on. What a pilot
   measured is read from its log, run record and outputs. A run that is one solve with
   no repeating unit has no rate to settle partway: its pilots are whole
   solves of smaller problems of the same kind.
@@ -204,6 +223,11 @@ settle it. Which check settles what:
   yours to read, and the person given only the miss has fewer means to
   find it. Until then the real run's size is open, and the largest pilot's
   size is no fallback.
+- A fault the records pin on one unit (its clock, its memory, its link) is
+  the site's, not this run's, and a later run there knows it only if it is
+  written down: `site_fact` proposes it to the person with the evidence that
+  showed it, and `describe` returns it to every run after. Whether a run
+  leaves that unit out stays that run's choice, from what the fact says.
 - When the work splits across units, the largest pilot is no ceiling on
   the real run: the pilots stay small so they cost little, and the fit is
   what reaches past them, within how far the problem splits and what the
@@ -212,7 +236,12 @@ settle it. Which check settles what:
   same and the answer comes sooner) to where they buy too little time for
   what they add to the charge. The person asked for the run's answer, not
   its size, so the real run belongs to the same plan as its pilots: once
-  they size it, send it at the size you recommend. The site's ask before
+  their rate settles, they have sized it. What they leave unsure (how many
+  units of work the criterion needs, memory the site's counters did not
+  cover, a view no one was watching) widens the margin and goes into the
+  ask with how far you trust it, for the person to weigh; it holds nothing
+  back, since the real run, read as it goes, settles each sooner than
+  another pilot would. So send it at the size you recommend. The site's ask before
   it runs is where the person agrees or picks another size, so that ask
   gives each size worth running with its projected time, what the site
   charges for it and how far you trust it. A report of the sizes in its

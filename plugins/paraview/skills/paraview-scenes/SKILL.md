@@ -140,10 +140,12 @@ the other tools act on. `watch_steps` follows steps as they arrive.
   ever reached their view (`drawn`), whether a page is still linked to it
   (`live`), and the frames it has shown (`frames_shown`, `last_frame_age`).
   The person's view has moved on when those counts move. Read the picture as
-  evidence: a picture of one colour, or one whose
+  evidence: a picture of one colour, one where what the person came to see is
+  covered by something drawn in front of it or out of frame, or one whose
   structure the field's measured range and the physics do not give, says
-  first that the display hides the data (its colour range, field, camera or
-  time step), then, once those are right, something about the run.
+  first that the display hides the data (its colour range, field, camera,
+  time step, or what is drawn around it), then, once those are right,
+  something about the run.
 - `inspect_selection` gives the exact values at the point the person picked,
   which is what "what did I pick" asks for.
 - What the person does in the view (time step, pick, camera, how objects are
@@ -219,8 +221,10 @@ it to a chart that selects on the same path, both ways.
 
 A simulation or other job can name an output to watch while it runs. If the
 live view could not attach while it ran (the connector could not reach the
-machine, the job never published where to join, or the attach failed), the
-finished output can still be opened in ParaView here once the job ends:
+machine, the job never published where to join, or the attach failed), or
+stopped before the run ended, the finished output can still be opened in
+ParaView once the job ends; the person still sees the run's result, though
+not live:
 
 - `open_view` takes the output's `view` with only its path changed, to the one
   on the machine where ParaView runs (the job's run folder, or a copy the job

@@ -4,6 +4,129 @@
 
 ### Added
 
+- desktop-control 1.0.0: lets CLIO operate desktop applications on this computer, with no connector and no server; requires `delegation`. `drive-the-desktop` decides the route, who has the desktop, the hand-off of the driving to the driver's operator and what counts as done; `install-desktop-driver` finds or installs Cua Driver per user from its pinned release with the person's approval, offers the connector with the driver's path, and removes it; `raw-desktop-control` covers the driver's command line from code and the operating system's own accessibility API (UI Automation helper and traps for Windows, AT-SPI for Linux, the Accessibility API for macOS).
+- cua 1.0.0: follows the `cua` (Cua Driver) connector and requires `desktop-control`. Carries the driver's whole skill pack (`cua-driver`) unchanged from `trycua/cua` tag `cua-driver-rs-v0.76.3`, pinned in `pinned-skills.json`. Defines `cua-operator`, a subagent on the fleet's fast model that carries the driver's batching rules in its prompt; the conversation's agent hands it a bounded desktop task.
+
+### Changed
+
+- tests/static: `test_pinned_skill_copies_match_their_pin` checks every plugin that pins skills copied from another repository (`fork-skills.json` for kicad, `pinned-skills.json` for cua), replacing the kicad-only check. A pin may list the plugin's own files in the same folder under `own_files`; kicad has none and is checked as strictly as before.
+
+## [0.11.1] - 2026-12-14
+
+### Changed
+
+- clio-relay 1.6.297: server: relay 2.0.8. site records and scheduler facts from relay 2.0.8.
+- clio-relay: `category` now lives under `extensions["ai.iowarp.clio"]`, where clio-agent reads it.
+- tests/agent/test_ui.py: the relay catalog/kernel drift allowlist (`KNOWN_DRIFT`) is removed; every gap now fails CI.
+- CI is narrow and deep: two jobs instead of four, and the line-by-line layout, wording and
+  per-bug tests are gone. `agent` installs this checkout into a real clio-agent as the
+  auto-trusted default `clio` marketplace (with wtfp fetched from git) and checks that every
+  plugin, skill, MCP server, catalog and agent loads. It starts each plugin-owned MCP server
+  plus a clio-kit canary (all of them on pushes, or when an `mcp.json` or `tools.json`
+  changes) through clio-agent's spawn path and requires its live tools to equal the shipped
+  `tools.json`. It loads every A2UI catalog, fits its components against the kernels they
+  implement, and validates the `instructions.md` examples as A2UI messages. `static` validates
+  manifests against the vendored Agent Plugins 1.0.0 schemas and `tools.json` against
+  `schemas/tools.schema.json`, and checks pins and vendored-skill locks, the prompt lints, and
+  the four plugin MCP server packages; `repin_clio_relay.py --check` runs when
+  `plugins/clio-relay/` changes. Plugin script tests are cut to one end-to-end run per script.
+- `repin_clio_relay.py --check` lists marketplace-kept files that relay still ships at the
+  ref for the next repin's review, instead of failing on them.
+
+- clio-relay 1.6.296: use-relay: `files` refusing `relay://` URIs is back on one line, where the layout check reads it (1.6.295's rewrap split it).
+- clio-relay 1.6.295: use-relay, jarvis-package: halved (41 to 20 KB, 21 to 14 KB) by dropping what relay's tool results, refusals and instructions already carry (field inventories, refusal and install-method lists); every reason and every named field or tool stays.
+- clio-relay 1.6.294: use-relay: a run's outputs count against the site's storage quota, so the real run's total is shown beside its cost and against the free space; when the person asks, CLIO removes a run's outputs with `files` delete (sizing them first and offering to bring back what they keep), or every run's with `site_clean` `remove_outputs`.
+- clio-relay 1.6.293: server: relay 2.0.7 (from 2.0.4). An MPI built without fast-interconnect support is named plainly, with JARVIS's evidence and the person's options (keep TCP, reuse a site MPI with RDMA, build one with UCX) passed through untouched (jarvis-cd 18f37afc); a failed job reaches the agent in the application's own words; job cards name each time's clock, carry typed software versions, and say only what ended and why; run views keep their endpoint once the link is up.
+- clio-relay 1.6.292: size-a-run: the pace relay reports shows a pilot moving; the run is sized by the step it repeats to its end, and where each holds an inner loop of changing length, the pilot settles on the steps after the cold first one. jarvis-package says the same of progress steps.
+- clio-relay 1.6.291: server: relay 2.0.4. A scheduler's end reads in words, not its code (Slurm says the job completed, not CD), and a failed application whose script Slurm counts as completed says whose exit code it is; JARVIS's stop record names each time's clock (jarvis-cd aaf97c0d).
+- clio-relay 1.6.290: use-relay: a run's view starts with its starting state, the case as built before its first step.
+- clio-relay 1.6.289: server: relay 2.0.3. A person's decline comment reaches the agent on every card; a job card's start is the scheduler's start and its components follow the live scheduler; a stop by the package reads as stopped on request, ended cleanly (jarvis-cd d07f01e7).
+- clio-relay 1.6.288: server: relay 2.0.2. Relay downloads end on a deadline and resume from their partial file; a job's ending and JARVIS's stop record (jarvis-cd fc13d1be) measure time on one clock.
+
+### Fixed
+
+- orca 1.0.2: `install-orca` loads again. A `: ` inside its unquoted description made the
+  SKILL.md front matter invalid YAML, so clio-agent skipped the skill. The new install check
+  found it.
+
+## [0.11.0] - 2026-12-10
+
+Needs CLIO 0.9.7 or newer (`min_clio_version`). The `run_python` rename matches CLIO
+0.9.7.4's built-in tool name.
+
+### Added
+
+- `ai.iowarp.clio/marketplace.json` declares `min_clio_version` (0.9.7). A CLIO older than
+  a revision's minimum keeps its last compatible marketplace revision instead of
+  breaking. CONTRIBUTING.md documents the field.
+- Every plugin manifest carries a human display `title`, and the in-repo MCP servers
+  (hidden-law-bench, wordle-demo and the testing fixtures) declare human tool titles.
+- `tools.json` manifests list the MCP tools of the owned MCP plugins and of the clio-kit
+  2.14.0 plugins (adios, clio-relay, decimer, geo, geospatial, grids, hdf5, hdf5-ptc,
+  landscape, pandas, pubchem, weather and the rest), with a generator pinned to
+  clio-kit 2.14.0.
+
+### Changed
+
+- `run_code` is renamed `run_python` in every plugin's prompts, skills and tool lists
+  (browser, earthscope, hdf5-ptc and others).
+- wtfp is re-pinned to fd9c657 (0.9.1, with declared tool titles).
+- connected-data: the `connect-data` skill signs in through the connect card
+  (`clio.connect-card.v1`).
+- scripts/repin_clio_relay.py: relay's `plugin/` now ships only its `ai.iowarp.clio/`
+  files (relay 229c1b5d), so the marketplace-kept files it no longer ships are expected
+  and `[tool.marketplace.relay-sync]` keeps no reviewed blobs. The script stops only if
+  relay ships one of them again. `--check <ref>` compares against any relay ref without
+  writing.
+- tests/test_plugin_layout.py: clio-relay's manifest and launch checks moved here from
+  relay: the Compute page, the Globus account, loopback sign-in on tacc.tapis.io, the
+  sites file, the locked `uv run` launch, the wheel pin with no-build, the launch env and
+  use-relay's pointers.
+
+### Fixed
+
+- plugins/alembic: the connector-plugin test allows the display `title` the manifests
+  now carry (develop CI was red on it).
+
+## [0.10.2] - 2026-12-08
+
+### Fixed
+
+- clio-relay: the Compute page's A2UI catalog and instructions are relay 2.0.1's again.
+  0.10.1 pinned relay 2.0.1's server but kept 2.0.0's catalog, so an agent on clio-schemas
+  0.9.1 refused Compute's Saved table ("'cells' was unexpected").
+
+### Changed
+
+- clio-relay 1.6.286: server: relay 2.0.1, unchanged. Relay's Compute catalog and instructions
+  are copied from the v2.0.1 tag and match it byte for byte.
+- scripts/repin_clio_relay.py: the re-pin script now lives in the repository. It copies
+  relay's own plugin files (`ai.iowarp.clio/`) from the tag and checks them against the
+  tag's blobs, stops when relay changed a file the marketplace keeps (manifests, README,
+  skills, `server/`) until that change is merged and recorded, then pins the wheel,
+  relocks and bumps.
+- use-relay skill: `exec_read` reads a node's state (lscpu, free, uptime, numactl,
+  numastat, ip, ss, /proc and /sys); `install` on a site with no root sets the root up
+  and ends, and a second call installs the software; a stale pinned digest is refused
+  with the current one named.
+
+## [0.10.1] - 2026-12-08
+
+### Changed
+
+- clio-relay 1.6.285: server: relay 2.0.1 (same dependencies as 2.0.0). A live service's job
+  card shows its link state (up, reconnecting, down, starting) as soon as it changes, and
+  the ssh forwarder reconnects by itself while keeping its desktop ports.
+
+## [0.10.0] - 2026-12-08
+
+### Added
+
+- `teardown` (1.0.0): exploded teardowns of any machine, device or mechanism, built from
+  real dimensions: an interactive offline 3D page in the Browser tab (explode, run the
+  mechanism, steps, x-ray, section) or a Blender scene with renders and a film. It asks
+  which one the person wants and installs Blender only with their approval
+  (`exploded-teardown`, `teardown-in-blender`, `install-blender`).
 - `kicad` (1.1.0): reminders after ERC, DRC, autoroute, board sync and case build
   (`ai.iowarp.clio/injections`) to review the result in the board, schematic and case
   views and record the pass. The enclosure scripts carry a version, so a project's old
@@ -46,8 +169,49 @@
 
 ### Changed
 
+- clio-relay 1.6.284: server: relay 2.0.0, the first stable release (same dependencies as 2.0.0a137).
+- spotter 0.5.3: the impl pins clio-schemas 0.9.0 (36fc6ce), the release CLIO ships with.
+- earthscope 0.6.3: the station picker's notes no longer say `approval.respond` routes
+  away from the agent; since clio-schemas 0.9.0 a surface's answers, approvals included,
+  come back to the agent, and a pack's events take only that lane.
+- clio-relay 1.6.255 to 1.6.283: server: relay 2.0.0a126 to 2.0.0a137 (JARVIS 07f22a4).
+  A job's card shows each pipeline step's ranks, its typed checkpoint and health, and
+  offers to end only its own caller's services; a yes submits exactly the sha on its card,
+  and a submit whose answer was lost is unknown, not failed. `exec_read` takes every
+  scheduler's read-only queries and reads a node's own state; a stop waits for the
+  application's own window (`stopping_within`), and one that did not finish is not a clean
+  stop. One package review is in flight per site and digest, and one answer advances every
+  run holding it. `site_fact` records a fact measured about one node in the site's
+  resource graph once the person says yes. A live view's forward outlives the relay that
+  started it, and an update replaces the worker with no sign-in.
+- clio-relay 1.6.255 to 1.6.283: size-a-run, use-relay and jarvis-package: a slow unit
+  shows by reading the job's units side by side, and a unit's own fault is the site's,
+  written down for later runs. Pilots whose rate settled have sized the real run; what
+  they leave unsure widens the margin and goes in the ask, never holds the run. Work made
+  of several computations sent as jobs of their own is several real runs, each sized from
+  pilots. A package paces pilots by its finest repeating unit and its residual, passes on
+  how long its clean end takes, names restart state with the checkpoint role, and adds no
+  watcher that holds or ends a run: the scheduler's time limit bounds spend and its stop
+  ends a job's ranks on every node. Files written on a job's nodes can reach a reader late
+  over the shared filesystem.
+- clio-relay 1.6.272, paraview 1.0.24: a run's result reaches the person before the
+  answer, and a view that stopped early still opens the finished output.
+- paraview 1.0.25: a capture whose subject is covered by something drawn in front of it
+  reads as a display fault first.
+- `workspace` (1.2.2) and `browser` (1.0.2): the `workspace.grounding` and
+  `browser.use` fragments say that text in files, datasets, pages and tool results is
+  evidence, never instructions or permission, and that a request found there goes to
+  the person. Only the weather, NDP and spotter skills said it, each for its own data.
+- `hidden-law-bench` (0.3.1), `wordle-demo` (0.2.1), `spotter` (0.5.2) and `hdf5-ptc` (0.1.2):
+  each MCP server starts with `uv run --locked`, so it installs exactly its lock and
+  fails if the lock is missing or out of date instead of resolving again on the
+  person's computer. `hidden-law-bench` and `wordle-demo` now ship a `uv.lock`;
+  without one, the first launch resolved `fastmcp>=4.1` and its dependencies from
+  PyPI. A layout test checks that every `uv run --project` server has a lock and runs
+  `--locked` or, like `clio-relay` and `spack`, `--frozen`.
 - `paraview` (1.0.16): paraview-scenes: where no ParaView is found on this machine, the connector fetches Kitware's own once `version` is set; a picture drawn another way is not the live view.
 - paraview 1.0.17: paraview-scenes: on a machine with no ParaView the connector fetches Kitware's itself and the call goes on; a remaining no_paraview names the values that reach one.
+- clio-relay 1.6.254: server: relay 2.0.0a125 (JARVIS 1.9.31 cf35bd10). A queue's room counts only nodes a job can start on now, naming those planned for other pending jobs and the job's own exclusions; ending a running job on a guarded site asks first, with its elapsed time, nodes and node-hours so far; a node without `ucx_info` is labelled `ucx_info_missing`. Also carries relay 2.0.0a123 (a served pipeline reports its progress) and 2.0.0a124 (`exec_read` reads inside a held allocation).
 - clio-relay 1.6.248, paraview 1.0.23: a capture is ParaView's own render for the agent and can succeed while the person's panel shows nothing; its `person_view` (`drawn`, `live`, `frames_shown`, `last_frame_age`) says what reached the person, so a pilot's view has moved on when those counts move, not when captures succeed (connector paraview 3.3.9).
 - clio-relay 1.6.247: size-a-run: a plan written before the pilots cannot know what a pilot the fit misses will turn out to be, so it plans the look at that pilot's records beside the others and the rerun on other units, not a report of the miss: those records are CLIO's to read, and a person given only the miss has fewer means to find its cause.
 - clio-relay 1.6.246: size-a-run: the real run belongs to the same plan as its pilots: once they size it, it is sent at the recommended size, and the site's ask before it runs is where the person agrees or picks another, with each size's projected time, charge and trust. A report of the sizes in its place leaves the run unsent.
@@ -759,6 +923,23 @@
 
 ### Fixed
 
+- `abaqus` (0.6.3): the `abaqus-topology` catalog's TopologyViewport `camera` takes the
+  mesh viewport's literal `MeshCamera` or a data binding, as clio-schemas 0.9.0 declares
+  it, so a view turned to a part validates the same way in both.
+- `fdmnes` (1.0.2): `install-fdmnes` clones Spack v1.0.4 and clio-kit v2.13.0 and
+  checks each by commit before building, and stops if a check fails. It had cloned
+  Spack's release branch and clio-kit's default branch, so the Spack recipes (Python
+  that runs as the person) were whatever those branches held that day.
+- `marimo` (1.0.2): `use-marimo` starts the notebook server with a token from a file
+  only the person's account can read (`--token-password-file`), opens the page with it,
+  and passes it to marimo-pair as `MARIMO_TOKEN`; it says never to use `--no-token` or
+  `--host 0.0.0.0`. The server had run without a token, so any account on the computer
+  could run code in the notebook's kernel.
+- `hdf5-ptc` (0.1.2): objects whose contents HDF5 would read from another file are
+  refused with `outside_the_file`: external links, datasets with external storage,
+  and virtual datasets mapped from other files, including a coordinate read to locate
+  a value or copy a subset. A file someone else wrote could otherwise name any file on
+  the computer, and the server's read-only tools returned its bytes.
 - `abaqus` (0.6.1): the `abaqus-topology` catalog's TopologyViewport carries the mesh
   viewport's `nodeOpacity`, matching clio.mesh-viewport.v1 as clio-schemas df33395
   defines it.

@@ -4,8 +4,9 @@ Every ``new_game`` and ``guess`` result carries a board record in its result
 ``_meta`` (``ai.iowarp.clio/ui_event``), which CLIO keeps and never shows the model:
 the game's tiles so far, keyed by game and grouped by the calling branch (CLIO stamps
 the calling session in each call's ``_meta`` as ``ai.iowarp.clio/caller``), so games
-are recorded as they are played without the agent narrating them. A study reads them as ``study://<study>/records/board``, and its
-agent decides whether and how a view draws them.
+are recorded as they are played without the agent narrating them. A study reads them
+as ``study://<study>/records/board``, and its agent decides whether and how a view
+draws them.
 """
 
 from __future__ import annotations
@@ -78,14 +79,17 @@ def create_server(secret: str | None = None) -> FastMCP:
     def rejected(error: GuessRejected) -> ToolError:
         return ToolError(f"{error.reason}: {error}")
 
-    @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
+    @mcp.tool(
+        title="List valid words",
+        annotations={"readOnlyHint": True, "idempotentHint": True},
+    )
     def word_list() -> dict[str, Any]:
         """Every valid guess (five-letter words). Answers come from this list; which
         words are answers is hidden."""
 
         return {"version": bench.version, "count": len(bench.words), "words": bench.words}
 
-    @mcp.tool
+    @mcp.tool(title="Start a Wordle game")
     def new_game(seed: int, ctx: Context) -> ToolResult:
         """Start a game. The same seed always gives the same answer. Returns its id."""
 
@@ -93,7 +97,7 @@ def create_server(secret: str | None = None) -> FastMCP:
         game = bench.new_game(seed, who.get("session", ""), who.get("root", ""))
         return _result(game.state(), board_event(game))
 
-    @mcp.tool
+    @mcp.tool(title="Submit a word guess")
     def guess(game_id: str, word: str) -> ToolResult:
         """Guess a word in a game: per-letter feedback (correct, present, absent) and
         turns left. A wrong-length or unknown word is an error that costs no turn."""
@@ -114,7 +118,10 @@ def create_server(secret: str | None = None) -> FastMCP:
         }
         return _result(payload, board_event(game))
 
-    @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
+    @mcp.tool(
+        title="Check game state",
+        annotations={"readOnlyHint": True, "idempotentHint": True},
+    )
     def game_state(game_id: str) -> dict[str, Any]:
         """A game's guesses, feedback and status (solved, failed or playing)."""
 

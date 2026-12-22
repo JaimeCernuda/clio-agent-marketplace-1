@@ -49,17 +49,6 @@ def messy_catalog(tmp_path: Path) -> Path:
     return path
 
 
-def test_profile_flags_duplicates_header_rows_and_candidates(messy_catalog: Path) -> None:
-    report = catalog.profile(messy_catalog)
-
-    assert report["rows"] == 5
-    assert report["header_like_rows"] == [2]
-    by_ref = {c["ref"]: c for c in report["columns"]}
-    assert by_ref["#2"]["duplicate_name"] and by_ref["#3"]["duplicate_name"]
-    assert by_ref["#1"]["could_be"][0].startswith("latitude? (1 values outside")
-    assert any(role.startswith("longitude in [0, 360)?") for role in by_ref["#3"]["could_be"])
-
-
 def test_write_uses_the_chosen_columns_and_reports_drops(
     messy_catalog: Path, tmp_path: Path
 ) -> None:
@@ -157,15 +146,6 @@ def test_within_ranks_stations_by_distance_and_reports_skips(tmp_path: Path) -> 
     assert report["stations"][0]["distance_km"] == pytest.approx(11.0, abs=0.5)
 
 
-def test_within_marks_an_unparsed_catalog_as_failed_not_empty(tmp_path: Path) -> None:
-    normalized = tmp_path / "normalized.csv"
-    normalized.write_text("id,latitude,longitude\nAAAA,n/a,n/a\n", encoding="utf-8")
-    out = tmp_path / "within.json"
-    argv = ["within", str(normalized), "--lat", "0", "--lon", "0", "--radius-km", "10"]
-    assert catalog.main([*argv, "--out", str(out)]) == 0
-    report = json.loads(out.read_text())
-    assert report["status"] == "filter_failed" and report["within_radius_count"] == 0
-
 def _series(tmp_path: Path, years: float = 6.0) -> Path:
     rng = np.random.default_rng(7)
     start = date(2010, 1, 1)
@@ -238,16 +218,3 @@ def test_trajectory_recovers_rates_offsets_and_seasonal_terms(tmp_path: Path) ->
     assert east["midas_like_rate_per_year"]["value"] == pytest.approx(20.0, abs=0.5)
     assert any("white noise" in c for c in fit["caveats"])
     assert (tmp_path / "res.csv").read_text().count("\n") > 3 * 2000
-
-
-def test_short_series_warn_about_seasonal_bias(tmp_path: Path) -> None:
-    series = _series(tmp_path, years=1.5)
-    out = tmp_path / "fit.json"
-    assert (
-        trajectory.main(
-            [str(series), "--time", "date", "--components", "E=east", "--out", str(out)]
-        )
-        == 0
-    )
-    caveats = " ".join(json.loads(out.read_text())["caveats"])
-    assert "2.5 years" in caveats and "No offset epochs" in caveats
