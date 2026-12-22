@@ -47,7 +47,9 @@ written. That is the ordinary case, and it takes one call:
 3. `run(site=..., spec={"package": {"name": "<repo>.<package>",
    "parameters": {...}}})`. The script runs on a compute node; what it printed
    is in `run.log`, and `clio-run-result.json` records the parameters, the
-   command and how long it took.
+   command and how long it took. Read `size-a-run` before planning or sending
+   jobs: pilot sizing and when checks run relative to pilots and runs belong to
+   `size-a-run`.
 
 The next case is step 3 again with other parameters. A changed script is step
 2 with `force=true`. Another script of the same work is step 2 with the same
@@ -81,6 +83,10 @@ JARVIS's reads. Anything else is refused and names `exec` as the next step.
 A site's facts are the site's own, not this skill's. `describe(site=...)`
 gives them:
 
+- `jarvis.python_version` (and `facts.jarvis.python_version`): the Python
+  version JARVIS runs package and script code under on the site, which may be
+  older than the Python on this machine (`packages` checks syntax and
+  `requires-python` against it before registering).
 - `facts.sched`: JARVIS's scheduler report: account, partitions (nodes, CPUs,
   memory, time limits), the MPI it found, and the site's skills. Idle node
   counts change by the minute; they hint when a job may start and cap no

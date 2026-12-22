@@ -17,22 +17,47 @@ The log is the study's record: the person reads the study in its Science log, fo
 each claim to the entries and calls behind it, and can export the measurements. A
 result that is only in a chat answer cannot be checked.
 
+Every entry in the log is about the phenomenon, specimen, physical model, data, or
+measurement validity under investigation. Software construction, wrapper scripts,
+package registration, static code checks, and job-submission or approval plumbing are
+execution mechanics, not `hypothesis`, `check`, or `observation` entries — logging
+infrastructure mechanics as hypotheses buries the scientific argument under operational
+noise.
+
+Opening a study before the first run puts four entries on record in order — the root
+`question`, the initial `hypothesis` (`links: {question}`), the `check` entries
+(`links: {serves}` — `role: "objective"` only when the person set a target for the
+result to reach, `role: "evidence"` for trusting the measurement, method or model)
+and the initial `experiment` (`links: {hypothesis}`) — before
+any measurement or simulation call runs (inspecting apparatus metadata or reading
+`list_studies` / `query_log` is read-only scouting, not a run). Writing checks before
+the calls their observations cite keeps `declared_after_run` false, and logging each
+run's `observation` (`from_calls`, plus `outcome: {call, field}` — `value` or
+`value.<key>` on a `run_python` return value, `stdout.<key>` on JSON stdout, or
+`exit_code` on a command) when that run lands keeps failed initial candidates on record
+alongside the revised hypothesis (`arises_from`) and fresh confirmation run that pass.
+
 ## The question and its hypotheses
 
-- **Plan and read first.** Before starting runs on a research question, read
-  `planning` and this skill (and `experimental-design` when available). Lay out the
-  competing hypotheses and the experiments that distinguish them in the plan so
-  separate hypotheses can run on separate branches (`run_workflow` with
-  `isolate: true`, or forked branches).
+- **Plan and read first.** Reading `planning` and `experimental-design` alongside this
+  skill frames a study before the first run: the plan sets out the competing hypotheses
+  and the experiments that distinguish them, and separable hypotheses run on separate
+  branches (`run_workflow` with `isolate: true`, or forked branches).
 - **Question** (`log_entry`, `type: question`): the statement and its scope. A limit
   the person gave on what the study may spend lives on this root question as `budget`
   (amount and unit), and every Observation then carries its `cost`.
-- **Building on an earlier study.** When a question continues prior work in the same
-  workspace, `list_studies` lists the workspace's studies and `query_log` with
-  `filter: {study: <id>}` reads one. A new root `question` links the earlier study's
-  `conclusion` or `question` with `links: {builds_on: <id>}` so the lineage stays
-  visible; every other link, citation and check outcome stays inside the new study's
-  own runs.
+- **Building on an earlier study, or continuing this one.** When a question continues
+  prior work in another conversation of the workspace, `list_studies` lists the
+  workspace's studies and `query_log` with `filter: {study: <id>}` reads one; the new
+  study's root `question` links the earlier study's `conclusion` or `question` with
+  `links: {builds_on: <id>}` so cross-study lineage stays visible. Inside the current
+  study, testing a revised method, added control or rival idea for the same question
+  adds a new `hypothesis` (`links: {question: <root_id>, arises_from: [...]}`) rather
+  than an unlinked `question`, and when new evidence overturns or refines an earlier
+  `conclusion` on that question, `set_status` marks the old conclusion `superseded` and
+  the updated `conclusion` uses `relation: "replaces"` (writing a new `question` with
+  `links: {reframes: <old_id>}` plus `reframe` only when the question itself changes);
+  every other link, citation and check outcome stays inside the study's own runs.
 - **Hypothesis**, one per competing answer (`links: {question: <id>}`), each with the
   `refuting_prediction` that would show it wrong. When a hypothesis grows out of a
   surprising result or combines earlier ideas, include
@@ -42,13 +67,17 @@ result that is only in a chat answer cannot be checked.
   apparatus's inputs, a table's columns), with numbers, `+ - * / ^`, parentheses, `pi`
   and `sqrt exp log abs min max`; a threshold is a `max` or `min`. A formula in the
   data's own names can be drawn against every reading.
-- **An assumption the result rests on** is a Hypothesis too, when the input does not
-  settle it: a number written without a unit, which of two files is the reference, a
-  calibration taken as given. Its claim is the reading you work from and its
-  `refuting_prediction` what would show it wrong. The person then has something to
-  contest in the Science log, and their answer, or the data's, is its `set_status`
-  (`supported` or `refuted`, with the reason). An assumption left inside a sentence of
-  an experiment's method is one nobody was asked about.
+- **A physical or measurement assumption the result rests on** is a Hypothesis too, when
+  the input does not settle it: a number written without a unit, which of two files is
+  the reference, a calibration or boundary condition taken as given. Its claim is the
+  reading you work from and its `refuting_prediction` what would show it wrong. The
+  person then has something to contest in the Science log, and their answer, or the
+  data's, is its `set_status` (`supported` or `refuted`, with the reason). Even when
+  scouting or a question to the person settles such an unstated unit or convention
+  before the first run, recording it as a `hypothesis` and setting its status from that
+  confirmation keeps the assumption visible in the log rather than buried in prose or
+  `scope` text. An assumption left inside a sentence of an experiment's method is one
+  nobody can inspect.
 - **Size.** The claims set it. A claim that one approach beats another needs each
   approach tried under shared conditions (the same inputs, seeds or settings), often
   enough that the difference stands out from the run-to-run spread; a single trial
@@ -61,22 +90,38 @@ result that is only in a chat answer cannot be checked.
 ## Checks
 
 A **Check** (`type: check`, `links: {serves: <question | hypothesis | experiment>}`)
-states what has to hold before the run that decides it, so the criterion is fixed in
-advance rather than bent to fit what came back.
+writes down what has to hold before the run that resolves it (`declared_after_run:
+false`), so the criterion is fixed in advance rather than bent to fit what came back.
+Calibration, synthetic `known_case`, reference, and sensitivity checks test how far a
+method's outputs can be trusted: they are `check` entries (`role: "evidence"`), not
+competing `hypothesis` branches. When checks run relative to pilots and runs on a
+compute site belongs to `size-a-run`.
 
-- **Two roles (`role`).** An `objective` check is a target the result is asked to meet
-  (from the person's request or the approved plan). An `evidence` check tests whether
-  the result is trustworthy, and informs the answer whether it passes or fails. A value
-  the work was adjusted or tuned to hit is an `objective`, not `evidence`: tuning
-  parameters to reach a target shows the target is reachable, not that the model or
-  method holds elsewhere.
+- **Two roles (`role`).** An `objective` check is a substantive target on the phenomenon,
+  candidate or design that the person asked the result to reach (or confirmed when
+  proposed, such as finding settings whose output hits `T ± D`). Measurement,
+  characterization, comparison and hypothesis-testing questions ("how much X is in Y?",
+  "how does Y vary with X?", "does X follow law Y?") have no target on the result and
+  use `evidence` checks alone — including checks bound via `plan_item` to the approved
+  plan's acceptance checklist. An `evidence` check tests how far the measurement, method
+  or model can be trusted — a blank or noise control where genuine signal cannot appear,
+  a `known_case` recovery, data or partition accounting, invariance or sensitivity when
+  inputs or cutoffs vary, a held-out prediction at untuned settings, convergence with
+  sample size or resolution, or a reference law — and informs the conclusion whether it
+  passes or fails. A value the work was adjusted or tuned to hit is an `objective`, not
+  `evidence`: hitting a tuned target shows reachability, while separate `evidence`
+  checks test sensitivity, confounds and predictive validity. `unvalidated` on a
+  conclusion is reserved for claims the apparatus or environment genuinely cannot reach
+  or measure (such as an extrapolation outside physical limits), not a substitute for
+  `evidence` checks that can be run here.
 - **Method and basis.** `method` names the script, solver or tool that decides the
   check and which field of its result carries the verdict. `basis` says where the
   criterion and every number in it came from: the person's request, the approved plan,
   a specification, a cited paper, an instrument's stated scatter, a pilot run, or a
-  plugin recipe. Avoid ungrounded thresholds. When a check binds an item of the
-  approved plan's acceptance checklist, pass `plan_item: <n>` instead of `statement` so
-  the log copies the approved text and ties the checklist item to the check's runs.
+  plugin recipe. Every number in a criterion comes from one of those sources rather than
+  an ungrounded threshold. When a check binds an item of the approved plan's acceptance
+  checklist, `plan_item: <n>` in place of `statement` copies the approved text and ties
+  the checklist item to the check's runs.
 - **Evidence without a known answer (`kind`).** Optional `kind` labels what sort of
   evidence a check produces. Five kinds require no known answer:
   - `invariant`: a property that holds regardless of the answer (conservation,
@@ -91,20 +136,25 @@ advance rather than bent to fit what came back.
   that was not used as a fitting target.
 - **How a run resolves a check.** The tool or script returns a structured verdict (a
   boolean, `"pass"` / `"fail"` / `"inconclusive"`, or a shell process's `exit_code`,
-  where 0 is `pass` and non-zero is `fail`). The `observation` links `check: <id>` and
-  sets `outcome: {call: "call:<session>/<call_id>", field: "<path>"}` pointing at a
-  call cited in `from_calls` — for example `value.verdict` or `value.within_scatter`
-  from `run_python`, `stdout.verdict` or `exit_code` from a shell command, or a field
-  of an MCP tool's result. The log computes the outcome directly from that recorded
-  tool output rather than from prose.
-- **Changing, waiving or leaving unchecked.** Checks are kept as written. To revise a
-  criterion, log a new `check` with `links: {supersedes: <old_id>}`; when the old check
-  already has an outcome, the log asks the person before superseding it. When a target
-  cannot be met or the person chooses to proceed past an unmet check,
+  where 0 is `pass` and non-zero is `fail`). In `run_python`, `value` comes from the
+  script's final expression (`print(...)` writes to `output` and leaves `value` null),
+  so when a measurement tool returns raw readings rather than a verdict field, evaluating
+  the criterion in a `run_python` step whose final line is a dict expression (such as
+  `{"mean": mean, "verdict": abs(mean - target) <= tol}`) records `value.verdict` for
+  that run. The `observation` links `check: <id>` and sets
+  `outcome: {call: "call:<session>/<call_id>", field: "<path>"}` pointing at a call
+  cited in `from_calls` — for example `value.verdict` or `value.within_scatter` from
+  `run_python`, `stdout.verdict` or `exit_code` from a shell command, or a field of an
+  MCP tool's result. The log computes the outcome directly from that recorded tool
+  output rather than from prose.
+- **Changing, waiving or leaving unchecked.** Checks are kept as written. Revising a
+  criterion writes a new `check` with `links: {supersedes: <old_id>}`; when the old
+  check already has an outcome, the log asks the person before superseding it. When a
+  target cannot be met or the person chooses to proceed past an unmet check,
   `set_status(entry_id=<check_id>, status="waived", reason=...)` asks the person and
   records their decision. When nothing available in the environment can genuinely check
-  part of a claim, leave that gap out of fabricated checks and name it plainly in the
-  conclusion's `unvalidated` list with why it could not be checked here.
+  part of a claim, that part goes in the conclusion's `unvalidated` list with why it
+  could not be checked here, rather than behind an invented check.
 
 ## Small or branched
 
@@ -138,10 +188,15 @@ that each need their own test, independent inputs, many trials.
 ## Observations and evidence
 
 - **Observation**, one per run (`links: {experiment: <id>}`, and `check: <id>` with
-  `outcome: {call, field}` when the run decides a check). Record each run when it lands
-  with what it actually showed, not just that it ran. Runs under an idea accumulate and
-  none replaces another: failed, partial and repeated runs stay on the record so the
-  study shows why parameters or ideas changed and how consistent the result is.
+  `outcome: {call, field}` when the run decides a check). Opening the `experiment`
+  before its runs and logging each candidate, calibration, confirmation or sensitivity
+  run as its own `observation` when it lands keeps the full trajectory on record —
+  including an initial candidate that misses an `objective` check (`fail`) and a
+  subsequent confirmation run on fresh readings after tuning (`pass`), since tuning on
+  one sample and confirming on another is what separates search luck from a reproducible
+  pass. Runs under an idea accumulate and none replaces another; for a hypothesis test
+  whose `evidence` check resolves to `fail`, that single outcome already refutes the
+  hypothesis without re-running to seek a pass.
   `from_calls` cites the recorded calls that produced it: every tool result carries its
   `call:` reference. Values go in `measurements` with their `conditions` (settings,
   seed, strategy, node, repeat index). A value a tool returned is named with
@@ -157,20 +212,27 @@ that each need their own test, independent inputs, many trials.
   an interval, a fitted model) runs in the agent's own code, with its seed recorded
   when it is random, and that call is the Evidence's `analysis_call`. `strength` is
   honest, including when the sample is too small to separate two hypotheses.
-  `set_status` records a hypothesis's fate (supported, refuted, superseded) and the
-  reason. A branch's own results are analyzed in the branch, even when the merge will
-  compare all of them.
+  `set_status` records a hypothesis's fate (`supported`, `refuted`, `superseded`) and
+  marks a dropped `experiment` `abandoned` (or `superseded`), with the reason; an
+  experiment's `running`, `awaiting_verdict`, and `done` states come automatically from
+  its run records and verdicts. A branch's own results are analyzed in the branch before
+  it returns, even when the merge will compare all branches.
 
 ## Changes of course
 
-- **A new explanation.** A pattern, an outlier or a cause no hypothesis offered is a
-  new hypothesis linked with `arises_from` to the observation, evidence or earlier
-  hypothesis that prompted it; `fork` with a note naming it carries the conversation
-  and pursues the new direction beside the branch, and the merge waits on it.
+- **A new explanation.** When a run refutes the initial hypothesis (such as a textbook
+  scaling guess missing the target) or surfaces a pattern or cause no hypothesis
+  offered, the revised law or candidate setting is a new `hypothesis` linked with
+  `arises_from` to the observation, evidence or earlier hypothesis that prompted it,
+  with its own `experiment` so its runs sit under the idea they actually test rather
+  than under the refuted one. In a multi-branch workflow, `fork` with a note naming it
+  carries the conversation and pursues the new direction beside the branch, and the
+  merge waits on it.
 - **Disagreements.** When two runs on the same inputs disagree beyond scatter, or two
-  methods or branches disagree, record a `conflict` (`links: {between: [...]}`) rather
-  than quietly picking a passing run. Report how many repeats passed and how many
-  failed, and design a discriminating check or run when the study can resolve it.
+  methods or branches disagree, a `conflict` entry (`links: {between: [...]}`) records
+  the disagreement across the runs rather than leaving only a passing one visible, the
+  answer states how many repeats passed and how many failed, and a discriminating check
+  or run can separate the causes when the study can resolve it.
 - **A new question.** When the person changes the target or the question itself should
   change (its premise is false, or each answer holds only under conditions the question
   did not name), a new Question (`links: {reframes: <old_id>}`) and a Reframe
@@ -178,9 +240,9 @@ that each need their own test, independent inputs, many trials.
   earlier question stay on record, while checks in scope for the new question govern
   its conclusion. In a workflow a fork with a note naming the new question pursues it.
   The Conclusion answers the question the study ended with.
-- **Stopping early.** When the person asks to stop before the target is met, settle
-  open hypotheses and experiments honestly with `set_status` and summarize where the
-  study stopped without writing a standing conclusion that claims the target was met.
+- **Stopping early.** When the person asks to stop before the target is met,
+  `set_status` settles open hypotheses (and marks any unrun experiments `abandoned`) as
+  they stand, without a standing conclusion that claims an unmet target was reached.
 
 ## The conclusion
 
@@ -199,11 +261,11 @@ outcome, or `unvalidated` states what went unchecked and why. A failing `evidenc
 check does not block a Conclusion — it is evidence the conclusion cites and discusses.
 A comparison shows as a chart from the measurements, not as prose alone.
 
-A written Conclusion does not change what came before it. The question still reads
-`open` and an experiment `running` in the Science log until `set_status` records how
-each ended (the question `answered`, a hypothesis `supported` or `refuted`, an
-experiment `done` or `abandoned`); the Conclusion's result lists the ones still
-waiting (`not_closed`). A study the person reads as concluded has none.
+A written Conclusion does not change what came before it. Any question or hypothesis
+not yet settled keeps its prior status in the Science log until `set_status` records
+how each ended (the question `answered`, each remaining hypothesis `supported` or
+`refuted`, and any unrun experiment `abandoned`); the Conclusion's result lists the
+ones still waiting (`not_closed`). A study the person reads as concluded has none.
 
 ## Views
 

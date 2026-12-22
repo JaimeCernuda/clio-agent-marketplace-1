@@ -4,11 +4,10 @@ section: domain
 when: {tools: [log_entry]}
 ---
 
-A question you answer by running something (a measurement on the person's data, a
-simulation, a comparison of settings) is a study, and its record is the science log,
-not the prose of your answer. The study is opened when the question is asked, before
-the first run, so each run's inputs and results are tied to the calls that produced
-them. The person then follows it in the Science log tab, checks every number you
-report against what was run, and corrects a choice you made. A result that exists only
-in your message leaves them nothing to check and nothing to build on. This holds for
-one small run as much as for a long campaign; `run-a-study` is the method.
+A question answered by running a measurement, simulation, or comparison is a study in
+the science log, not prose alone: opened before the first run, it ties each result to
+its calls in the Science log tab. A single check on an already-configured bench has
+fixed equations; an open simulation or regime search leaves equations, scaling, seed
+conditions, competing hypotheses and check criteria unstated, so reading `run-a-study`,
+`experimental-design` and `planning` (and `size-a-run` when jobs run on a compute site)
+and handing back a concise plan (`plan_exit`) settles those choices.

@@ -7,6 +7,7 @@ verdict on whether the run completed with the parameters and outputs asked for.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import math
 import posixpath
@@ -72,6 +73,27 @@ def _pick_first(mapping: dict[str, Any], *keys: str) -> Any:
 
 def _extract_package_name(job_doc: dict[str, Any]) -> str | None:
     """Infer the JARVIS package name from a job description."""
+    steps = job_doc.get("steps")
+    if isinstance(steps, list) and steps:
+        non_service = [
+            s
+            for s in steps
+            if isinstance(s, dict) and not s.get("service") and isinstance(s.get("package"), str)
+        ]
+        chosen = non_service[0] if non_service else (steps[0] if isinstance(steps[0], dict) else {})
+        pkg_name = chosen.get("package")
+        if isinstance(pkg_name, str) and pkg_name.strip():
+            return pkg_name.strip()
+    job_card = job_doc.get("job")
+    if isinstance(job_card, dict) and isinstance(job_card.get("components"), list):
+        for comp in job_card["components"]:
+            if (
+                isinstance(comp, dict)
+                and comp.get("role") != "service"
+                and isinstance(comp.get("package"), str)
+                and comp["package"].strip()
+            ):
+                return comp["package"].strip()
     for src in (job_doc, job_doc.get("result"), job_doc.get("spec")):
         if not isinstance(src, dict):
             continue
@@ -105,6 +127,12 @@ def _extract_spec_parameters(job_doc: dict[str, Any]) -> dict[str, Any]:
             params = pkgs[0].get("parameters")
             if isinstance(params, dict):
                 return dict(params)
+    for key, subkey in (("steps", "parameters"), ("steps", "config")):
+        rows = job_doc.get(key)
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict) and isinstance(row.get(subkey), dict):
+                    return dict(row[subkey])
     return {}
 
 
@@ -162,7 +190,7 @@ def _find_contract_outputs(site_doc: Any, package_name: str) -> list[dict[str, s
     if isinstance(raw_outs, list):
         for item in raw_outs:
             if isinstance(item, str):
-                declared.append({"name": item, "path": item})
+                declared.append({"name": item, "path": item, "role": "", "path_kind": ""})
             elif isinstance(item, dict):
                 name = str(item.get("name") or item.get("path") or item.get("role") or "")
                 path = str(item.get("path") or item.get("glob") or item.get("name") or "")
@@ -172,12 +200,13 @@ def _find_contract_outputs(site_doc: Any, package_name: str) -> list[dict[str, s
                             "name": name or path,
                             "path": path or name,
                             "role": str(item.get("role") or ""),
+                            "path_kind": str(item.get("path_kind") or ""),
                         }
                     )
     elif isinstance(raw_outs, dict):
         for key, val in raw_outs.items():
             if isinstance(val, str):
-                declared.append({"name": str(key), "path": val})
+                declared.append({"name": str(key), "path": val, "role": "", "path_kind": ""})
             elif isinstance(val, dict):
                 path = str(val.get("path") or val.get("glob") or key)
                 declared.append(
@@ -185,6 +214,7 @@ def _find_contract_outputs(site_doc: Any, package_name: str) -> list[dict[str, s
                         "name": str(key),
                         "path": path,
                         "role": str(val.get("role") or ""),
+                        "path_kind": str(val.get("path_kind") or ""),
                     }
                 )
     return declared
@@ -222,9 +252,13 @@ def _extract_list_entries(list_result: Any) -> list[dict[str, Any]]:
                 rows: list[dict[str, Any]] = []
                 for item in val:
                     if isinstance(item, str):
-                        rows.append({"name": posixpath.basename(item), "path": item})
+                        rows.append({"name": posixpath.basename(item.rstrip("/")), "path": item})
                     elif isinstance(item, dict):
-                        rows.append(dict(item))
+                        row = dict(item)
+                        rpath = row.get("path")
+                        if not row.get("name") and isinstance(rpath, str) and rpath:
+                            row["name"] = posixpath.basename(rpath.rstrip("/"))
+                        rows.append(row)
                 return rows
     return []
 
@@ -315,6 +349,34 @@ async def _load_run_settings(
     return {}, "none", None
 
 
+def _is_optional_unrequested_output(
+    requirement: dict[str, str],
+    expected_parameters: dict[str, Any],
+    effective_params: dict[str, Any],
+) -> bool:
+    """Return True when ``requirement`` is a conditional restart/checkpoint output not enabled."""
+    req_role = (requirement.get("role") or "").lower()
+    req_name = (requirement.get("name") or "").lower()
+    req_path = requirement.get("path") or ""
+    req_base = posixpath.basename(req_path.rstrip("/")).lower() if req_path else ""
+    is_checkpoint = req_role in ("restart", "checkpoint") or (
+        req_name == "checkpoint" and (not req_base or req_base in ("ckpt.bp", "checkpoint", "ckpt"))
+    )
+    if not is_checkpoint:
+        return False
+    if "checkpoint" in expected_parameters or "checkpoint_freq" in expected_parameters:
+        req_ckpt = expected_parameters.get("checkpoint")
+        req_freq = expected_parameters.get("checkpoint_freq")
+        if req_ckpt is not None:
+            return not bool(req_ckpt)
+        return not bool(req_freq)
+    if "checkpoint" in effective_params:
+        return not bool(effective_params["checkpoint"])
+    if "checkpoint_freq" in effective_params:
+        return not bool(effective_params["checkpoint_freq"])
+    return True
+
+
 def _match_output(
     requirement: dict[str, str],
     job_outputs: list[dict[str, Any]],
@@ -325,18 +387,21 @@ def _match_output(
     req_path = requirement.get("path", "")
     req_role = requirement.get("role", "")
     req_base = posixpath.basename(req_path.rstrip("/")) if req_path else req_name
+    is_glob = requirement.get("path_kind") == "glob" or "*" in req_base or "?" in req_base
 
     for pool in (job_outputs, dir_entries):
         for item in pool:
             iname = str(item.get("name") or "")
             ipath = str(item.get("path") or "")
-            irole = str(item.get("role") or "")
+            meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+            irole = str(item.get("role") or meta.get("role") or "")
             ibase = posixpath.basename(ipath.rstrip("/")) if ipath else iname
             if (
                 (req_role and irole and req_role == irole)
                 or (req_name and iname and req_name == iname)
                 or (req_path and ipath and (ipath == req_path or ipath.endswith("/" + req_path)))
                 or (req_base and ibase and req_base == ibase)
+                or (is_glob and req_base and ibase and fnmatch.fnmatchcase(ibase, req_base))
             ):
                 return item
     return None
@@ -351,10 +416,14 @@ async def _stat_nonempty(tools: Any, site: str, path: str) -> tuple[bool, bool, 
     doc = st.get("result") if isinstance(st, dict) and isinstance(st.get("result"), dict) else st
     if not isinstance(doc, dict):
         return False, False, None
-    exists = bool(doc.get("exists", True))
+    exists = bool(doc.get("exists", True)) and doc.get("kind") not in ("broken_link", "unreadable")
     if not exists:
         return False, False, None
-    is_dir = bool(doc.get("is_dir") or doc.get("type") == "dir" or doc.get("kind") == "dir")
+    is_dir = bool(
+        doc.get("is_dir")
+        or doc.get("type") in ("dir", "directory")
+        or doc.get("kind") in ("dir", "directory")
+    )
     size = doc.get("size")
     if is_dir:
         try:
@@ -470,12 +539,16 @@ async def check_run_as_configured(
         except Exception:
             contract_outputs = []
 
-    required_outputs = list(contract_outputs)
+    required_outputs = [
+        out
+        for out in contract_outputs
+        if not _is_optional_unrequested_output(out, expected_parameters, effective_params)
+    ]
     if expected_outputs:
         existing_names = {o["name"] for o in required_outputs}
         for name in expected_outputs:
             if name not in existing_names:
-                required_outputs.append({"name": name, "path": name, "role": ""})
+                required_outputs.append({"name": name, "path": name, "role": "", "path_kind": ""})
 
     dir_entries: list[dict[str, Any]] = []
     if resolved_site and run_dirs and required_outputs:

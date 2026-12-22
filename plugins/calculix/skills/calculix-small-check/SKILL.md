@@ -1,7 +1,7 @@
 ---
 name: calculix-small-check
 title: Run a Small Local Check With CalculiX
-description: Use when a small finite-element model needs a quick solve on this machine and no licensed solver is reachable, or to check a mesh and deck before a cluster run. Not for full-part or nonlinear production studies.
+description: Use when a small finite-element model needs a quick solve on this machine and no licensed solver is reachable. Not for full-part or nonlinear production studies.
 keywords:
 - level:L2
 - calculix
@@ -11,10 +11,10 @@ keywords:
 
 CalculiX is a free finite-element solver that reads the same keyword decks
 Abaqus does. Here it is a small-scale tool: one machine, threads only, for a
-quick linear check of a small model, or to find out that a mesh and deck are
-sound before they go to a cluster. Real parts and real material behaviour go
-to Abaqus on a cluster. Say which of the two a result came from whenever you
-report one.
+quick linear solve of a small model on this machine. Real parts and real
+material behaviour go to Abaqus on a cluster (where pilot sizing and check
+ordering follow `size-a-run`). Say which of the two a result came from whenever
+you report one.
 
 ## The scripts
 
@@ -85,8 +85,8 @@ need choosing another way. The material constants are yours to supply, from
 the person or the part's record. Units follow the mesh and the modulus
 together: mm with MPa gives forces in N.
 
-Show the load case before solving (`fe-mesh-view`: the 3D view colored by
-`SETUP`, with material and load as text).
+Show the load case (`fe-mesh-view`: the 3D view colored by `SETUP`, with
+material and load as text).
 
 ## Solve
 
