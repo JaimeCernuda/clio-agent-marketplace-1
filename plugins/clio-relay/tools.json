@@ -1,11 +1,13 @@
 {
-  "plugin_version": "1.6.303",
+  "plugin_version": "1.6.304",
   "tools": [
     {
       "name": "describe",
       "title": "Describe relay, a site, or an operation",
       "description": "Without arguments, list the sites. With site, describe it, its routes and\nthe JARVIS packages its root holds (packages, with their parameters),\nand return its guide (skill.text) when it has one: read it before the first\nrun there. describe reaches the site, and a site relay cannot reach comes\nback with a refusal or the sign-in it needs; the site's config is how relay\nreaches it, never a host or file to check yourself. With job, observe one\noperation, a service from serve included:\nits state, when relay last looked (result.observed_at), the latest step\n(result.progress) and the outputs. This only reads.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "anyOf": [
@@ -31,14 +33,12 @@
             "default": null,
             "description": "An operation id, a service's included"
           }
-        },
-        "type": "object",
-        "additionalProperties": false
+        }
       },
       "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": true
+        "openWorldHint": false
       }
     },
     {
@@ -46,6 +46,8 @@
       "title": "Run one read-only command on a site",
       "description": "Run one command that only reads, on any site, and return bounded output.\nRelay's guard checks the argv against its read-only list whatever the\nsite's policy: files (ls, cat, grep, find without actions), every\nscheduler's queries (Slurm squeue, sinfo, sacct, sstat, scontrol\nshow|listpids; PBS qstat, tracejob; LSF bjobs, bhist; flux jobs, job info),\nthe machine (hostname, nproc),\nmodules and quotas, JARVIS reads (ppl list, ppl status, and exactly\njarvis sched info +json, jarvis rg facts show +json, jarvis rg skill list\n+json, jarvis rg skill show NAME +json) and Spack queries (spack find,\ninfo, spec). While relay holds a Slurm job, a read-only command can run on\nthat job's own nodes with srun --jobid=<id> --overlap [-w nodes] <command>;\nwith -l, cat /proc/sys/kernel/hostname beside a file names each task's node.\nAnything else is refused: use exec.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -82,14 +84,12 @@
         "required": [
           "site",
           "command"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": true
+        "openWorldHint": false
       }
     },
     {
@@ -97,6 +97,8 @@
       "title": "List the packages relay can run",
       "description": "List the JARVIS packages the site's JARVIS root holds, as the site lists\nthem now: each one's version, review digest, summary and git source. Look\nhere for the application before writing a package: an application's\npackage takes its own input (a script, an input bundle, a settings file),\nso a new case is that input, not a new package. match (\"lammps\",\n\"molecular dynamics\") narrows the list. run takes a package by its name.\nThis only reads.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -117,14 +119,12 @@
         },
         "required": [
           "site"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": true
+        "openWorldHint": false
       }
     },
     {
@@ -132,6 +132,8 @@
       "title": "List, stat and read files on a site",
       "description": "The reads of files, on any site, with no question: list a directory, stat\na path, and read a file (up to 4 MiB a call, for content you need to see;\noffset and limit read any part of it). An ended job shows the end of its\nstdout and stderr (and an install its log); when a file is longer, it\nnames the file's path and size and the files_read call that reads the rest,\nso a run's logs and the other files in its run folder are all readable here.\nTo copy a file to this machine, use files op download with local_path.\nWrites, deletes, stage, upload and download are in files.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -179,14 +181,105 @@
         "required": [
           "site",
           "op"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": true
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "runs_read",
+      "title": "Read past run records for sizing and pilot decisions",
+      "description": "Look up typed evidence from past finalized runs across local cache, any\nconfigured shared team directory, and each site's shared records_dir. Returns\nspec, package versions and parameters, input SHA-256 fingerprints and byte\nsizes, units/ranks/threads/devices held, queue wait, wall time, phase timings,\nsettled pace, outcome, site/node/network profile from the resource graph with\nprovenance, and explicit unknowns. Relay applies only the structural filters\npassed here and never decides whether a past run matches your problem. When\nrun-record memory is turned off, returns enabled: false with no records.\nThis only reads.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional site id filter. Omit to read across all configured sites (for cross-site translation via both sites' resource graphs)."
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional JARVIS package filter (exact name or substring, e.g. 'clio_jarvis.lammps' or 'lammps')."
+          },
+          "executable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional executable filter for command jobs."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional final state filter. Cancelled pilots still carry their settled pace and resource evidence."
+          },
+          "pilot": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional filter for pilot runs (true) or full runs (false)."
+          },
+          "include_site_shared": {
+            "default": true,
+            "description": "When true (default), also read peer records shared on each site's records_dir via the adapter's files verb.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Maximum number of newest records to return.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -194,6 +287,8 @@
       "title": "Cancel a job or stop a service",
       "description": "Cancel a job from run, or stop a service from serve, and return the\noperation as it ends. The same as run(cancel=...) and serve(stop=...).\nA job's pipeline runs its own stop first when a package declares one.\nA pilot ends with no further ask. Any other job asks the person once when\nthe host leaves the confirm to relay, and so does a running job on a\nguarded site.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "operation": {
             "description": "The operation id run or serve returned, or its task id",
@@ -202,14 +297,12 @@
         },
         "required": [
           "operation"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -217,6 +310,8 @@
       "title": "Remove relay's deployment from a site",
       "description": "Remove what relay deployed on a site, so the next use deploys it again:\nrelay stops its processes there, then deletes its worker, scripts, job\ndirectories and JARVIS bootstrap, and drops its local state for the site.\nThe Spack store stays, and so do JARVIS's recorded install answers unless\nforget_decisions is set, and so does what the runs and file uploads wrote\noutside relay's directories unless remove_outputs is set. It refuses while a job of\nthe site runs, cancels operations that wait on a person with no job yet,\nand asks the person first, naming what goes and what stays. The site stays\nregistered.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -235,14 +330,12 @@
         },
         "required": [
           "site"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -250,6 +343,8 @@
       "title": "Record a fact about a site's node",
       "description": "Propose one fact about a site's node, such as a measured clock or that it is\nslow or unhealthy. Relay asks the person once, quoting the evidence verbatim;\non yes JARVIS records it, with who measured it, how, when and the evidence,\nin the site's resource graph, and describe returns it under\nfacts.resource_graph.node_facts. Relay excludes no node and changes no\nplacement: choosing what to do with a fact stays yours.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -311,21 +406,21 @@
           "evidence",
           "method",
           "measured_by"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
       "name": "files",
       "title": "List, read, write, delete and stage files on a site",
-      "description": "To move a file that exists on this machine, use upload (local_path to\npath) or download (path to local_path): relay streams the bytes itself,\nchecks the SHA-256 on the site and returns only metadata. Never send a file\nas base64 chunks you could name by path. write and read move content\ninline, up to 4 MiB; write chunks (offset, final=false, then final=true) are\nfor bytes that exist only in the conversation. stage puts bytes in the\nsite's content store and returns the SHA-256 a JobSpec input names. On a\nguarded site, delete and an upload or write that replaces a file wait for\nthe person's yes. list, stat and read only read: files_read does them\nand never asks.",
+      "description": "To move a file that exists on this machine, use upload (local_path to\npath) or download (path to local_path): relay streams the bytes itself,\nchecks the SHA-256 on the site and returns only metadata. To stage a file\nfrom a remote source (Globus collection, NDP resource, or HTTPS URL)\ndirectly onto the site without pulling bytes through this machine, use\nfetch with source and destination path: relay uses a Globus third-party\ntransfer when the site's resource graph reports a Globus collection, or\npulls directly from the site otherwise. Never send a file as base64 chunks\nyou could name by path. write and read move content inline, up to 4 MiB;\nwrite chunks (offset, final=false, then final=true) are for bytes that\nexist only in the conversation. stage puts bytes in the site's content\nstore and returns the SHA-256 a JobSpec input names. On a guarded site,\ndelete and an upload, fetch or write that replaces a file wait for the\nperson's yes. list, stat and read only read: files_read does them and\nnever asks.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -340,7 +435,8 @@
               "delete",
               "stage",
               "upload",
-              "download"
+              "download",
+              "fetch"
             ],
             "type": "string"
           },
@@ -423,19 +519,129 @@
             ],
             "default": null,
             "description": "upload: the file on the relay host to send. download: where on the relay host to save it. Absolute, or ~/"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "A remote source for ``files(op=\"fetch\")``.",
+                "properties": {
+                  "provider": {
+                    "description": "Remote provider: 'globus', 'https', or 'ndp'",
+                    "enum": [
+                      "globus",
+                      "https",
+                      "ndp"
+                    ],
+                    "type": "string"
+                  },
+                  "collection": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Globus source collection UUID (when provider='globus')"
+                  },
+                  "path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Path inside the Globus source collection (when provider='globus')"
+                  },
+                  "https_url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Optional pre-resolved HTTPS URL for a Globus collection file"
+                  },
+                  "url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Remote HTTP(S) URL (for provider='https' or 'ndp')"
+                  },
+                  "resource_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Optional NDP CKAN resource id (resolved via catalog_url when url is omitted)"
+                  },
+                  "catalog_url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Optional NDP CKAN action API base URL"
+                  },
+                  "resource_server": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Optional OAuth resource server for grant lookup (e.g. Globus collection UUID)"
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "fetch: remote source descriptor ({provider: 'globus'|'https'|'ndp', collection?, path?, https_url?, url?, resource_id?, catalog_url?, resource_server?}) staged directly onto the site without bytes transiting this machine"
           }
         },
         "required": [
           "site",
           "op"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -443,63 +649,6 @@
       "title": "Run a job on a site",
       "description": "Submit a job: an executable, or a JARVIS package as package: {name,\nparameters} (relay pins its version and SHA-256). With tasks this returns a\ntask; without, it waits up to wait_s and returns the operation, which\ndescribe(job=...) observes.",
       "inputSchema": {
-        "properties": {
-          "site": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "The site id"
-          },
-          "spec": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/JobSpec"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "The job, as a PSI/J JobSpec"
-          },
-          "cancel": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "An operation id to cancel"
-          },
-          "resume": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "An operation id waiting on a person"
-          },
-          "wait_s": {
-            "default": 20,
-            "description": "Seconds to wait without a task",
-            "maximum": 300,
-            "minimum": 0,
-            "type": "number"
-          }
-        },
         "type": "object",
         "$defs": {
           "Coupling": {
@@ -938,6 +1087,11 @@
               "pilot": {
                 "default": false,
                 "description": "A short sizing run you end with cancel once its rate settles. The person's yes to the run covers that end, so cancel asks nothing more",
+                "type": "boolean"
+              },
+              "remember": {
+                "default": true,
+                "description": "Record this run's typed evidence (spec, resources, timings, rate, outcome and site profile) when it finishes so future runs can size from it or skip pilots. Set false to opt this run out of recording.",
                 "type": "boolean"
               }
             },
@@ -1134,19 +1288,7 @@
             "type": "object"
           }
         },
-        "additionalProperties": false
-      },
-      "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false
-      }
-    },
-    {
-      "name": "install",
-      "title": "Install a package",
-      "description": "Install a package's software (or a pipeline's) on a site ahead of a\nrun, and run nothing. Installing may submit two separate compute jobs:\nfirst a light dependency check (one core, builds nothing) when the login\nnode cannot check what is installed, then the build itself (one whole\nnode) if software is missing. Each submission is planned, shown, and\napproved separately. A site not set up gets its JARVIS root first\n(jarvis-cd and the site's packages), after a yes. The operation completes\nwith what is installed; describe(job=...) observes it.",
-      "inputSchema": {
+        "additionalProperties": false,
         "properties": {
           "site": {
             "anyOf": [
@@ -1160,59 +1302,17 @@
             "default": null,
             "description": "The site id"
           },
-          "package": {
+          "spec": {
             "anyOf": [
               {
-                "$ref": "#/$defs/PackageRef"
+                "$ref": "#/$defs/JobSpec"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "description": "The package to install, {name, parameters}, as run takes it"
-          },
-          "packages": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/$defs/PackageRef"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "A pipeline's packages, as run takes them, to install them all"
-          },
-          "install_settings": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/$defs/InstallSetting"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Answers to install settings an earlier install failure offered"
-          },
-          "attributes": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/JobAttributes"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "The install job's duration, queue_name and account; the site's defaults fill what is left out"
+            "description": "The job, as a PSI/J JobSpec"
           },
           "cancel": {
             "anyOf": [
@@ -1224,7 +1324,7 @@
               }
             ],
             "default": null,
-            "description": "An install operation id to cancel"
+            "description": "An operation id to cancel"
           },
           "resume": {
             "anyOf": [
@@ -1236,7 +1336,7 @@
               }
             ],
             "default": null,
-            "description": "An install operation id waiting on a person"
+            "description": "An operation id waiting on a person"
           },
           "wait_s": {
             "default": 20,
@@ -1245,7 +1345,19 @@
             "minimum": 0,
             "type": "number"
           }
-        },
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "install",
+      "title": "Install a package",
+      "description": "Install a package's software (or a pipeline's) on a site ahead of a\nrun, and run nothing. Installing may submit two separate compute jobs:\nfirst a light dependency check (one core, builds nothing) when the login\nnode cannot check what is installed, then the build itself (one whole\nnode) if software is missing. Each submission is planned, shown, and\napproved separately. A site not set up gets its JARVIS root first\n(jarvis-cd and the site's packages), after a yes. The operation completes\nwith what is installed; describe(job=...) observes it.",
+      "inputSchema": {
         "type": "object",
         "$defs": {
           "InstallSetting": {
@@ -1452,12 +1564,111 @@
             ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The site id"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PackageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The package to install, {name, parameters}, as run takes it"
+          },
+          "packages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/PackageRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A pipeline's packages, as run takes them, to install them all"
+          },
+          "install_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/InstallSetting"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Answers to install settings an earlier install failure offered"
+          },
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/JobAttributes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The install job's duration, queue_name and account; the site's defaults fill what is left out"
+          },
+          "cancel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "An install operation id to cancel"
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "An install operation id waiting on a person"
+          },
+          "wait_s": {
+            "default": 20,
+            "description": "Seconds to wait without a task",
+            "maximum": 300,
+            "minimum": 0,
+            "type": "number"
+          }
+        }
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -1465,6 +1676,8 @@
       "title": "Run one short command on a site",
       "description": "Run one command on the site's login side and return bounded output: for\nlooking and preparing (listing, probing, making an environment, converting\ninput data). It runs under the site's login allowance (result.login_allowance)\nand a scheduler command is refused: work that computes a result is a job, and\na job is a package (packages op=\"new\" makes one from a script). A command that\nonly reads (ls, squeue, jarvis sched info +json and the like) runs through\nexec_read, which never asks.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "site": {
             "description": "The site id",
@@ -1539,14 +1752,12 @@
         "required": [
           "site",
           "command"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -1554,6 +1765,8 @@
       "title": "Add a package to a site's JARVIS root, or make one from a script",
       "description": "Give a site a JARVIS package to run, then list the site's packages.\n\nnew makes a package around one script of your own, on the site, in this one\ncall: upload the script with files, then name it, declare its parameters, the\nfiles it writes and what it imports. The package runs the script on a compute\nnode as `python <script> --<parameter> <value> ... --out <run directory>`,\nkeeps what it prints in run.log and records the run. This is how a conversion,\na segmentation, an analysis or a mesh you wrote runs as a job: run then starts\nit with `package: {name, parameters}`, with a job card, its inputs and outputs\non record, and a name the next run or another person can use.\n\nadd registers a JARVIS repository written by hand: copy its directory, laid out\n<name>/<name>/<package>/pkg.py, into the site's user space with files first and\ngive that site path. It runs jarvis repo add there and installs nothing.\n\nSeveral scripts of one piece of work share a repository: new with the same <repo>\nand another <package> adds to it. force replaces that package (for add, the\nrepository). The Python requirements a\nrepository declares are part of each package's review digest and card; relay\ninstalls them into the site's JARVIS (wheels only) once a run is approved. A\nguarded site reviews each package by its digest before its first run there. To\nlist what a site's root holds, use packages_read, which only reads.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "op": {
             "enum": [
@@ -1638,14 +1851,12 @@
         "required": [
           "op",
           "site"
-        ],
-        "type": "object",
-        "additionalProperties": false
+        ]
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -1653,76 +1864,6 @@
       "title": "Start a service on a site",
       "description": "Start a job with ports and return how to reach it. With tasks this returns\na task whose status names the endpoint; without, it waits up to wait_s for\nthe service to be ready. service observes one; stop ends it, as cancel does. Each\nendpoint port has an address, host:port: that is what you hand to clients. A job\ncomputing beside its service runs on after ready: service with until=\"steps\"\nwaits, as a task, for its compute steps to end and returns their result.",
       "inputSchema": {
-        "properties": {
-          "site": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "The site id"
-          },
-          "spec": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/ServiceSpec"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "The service: a job with ports"
-          },
-          "service": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "A service's operation id, to observe it"
-          },
-          "stop": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "A service's operation id, to stop it"
-          },
-          "wait_s": {
-            "default": 20,
-            "description": "Seconds to wait without a task",
-            "maximum": 300,
-            "minimum": 0,
-            "type": "number"
-          },
-          "until": {
-            "anyOf": [
-              {
-                "const": "steps",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "With service: wait for its compute steps to end"
-          }
-        },
         "type": "object",
         "$defs": {
           "Coupling": {
@@ -2161,6 +2302,11 @@
               "pilot": {
                 "default": false,
                 "description": "A short sizing run you end with cancel once its rate settles. The person's yes to the run covers that end, so cancel asks nothing more",
+                "type": "boolean"
+              },
+              "remember": {
+                "default": true,
+                "description": "Record this run's typed evidence (spec, resources, timings, rate, outcome and site profile) when it finishes so future runs can size from it or skip pilots. Set false to opt this run out of recording.",
                 "type": "boolean"
               }
             },
@@ -2495,12 +2641,82 @@
             "type": "object"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The site id"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ServiceSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The service: a job with ports"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A service's operation id, to observe it"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A service's operation id, to stop it"
+          },
+          "wait_s": {
+            "default": 20,
+            "description": "Seconds to wait without a task",
+            "maximum": 300,
+            "minimum": 0,
+            "type": "number"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "const": "steps",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "With service: wait for its compute steps to end"
+          }
+        }
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
       }
     },
     {
@@ -2508,6 +2724,8 @@
       "title": "Stop relay's long-lived processes",
       "description": "Stop what relay keeps running for a site, or for all of them: the worker's\nsite-serve, login hops, desktop tunnels and connectors, frpc, and a detached\nrelay server. Give exactly one of all=true or site. Jobs keep running and are\nlisted in still_running; an unreachable site is listed in failures. A host\ncalls this when it closes.",
       "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
           "all": {
             "anyOf": [
@@ -2547,14 +2765,70 @@
             "default": null,
             "description": "Per site; default 15"
           }
-        },
-        "type": "object",
-        "additionalProperties": false
+        }
       },
       "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": false
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "vault",
+      "title": "Deliver and inspect site vault credentials",
+      "description": "Deliver, inspect, list, or release delegated credentials in a site's\nCLIO token vault.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "description": "The site id",
+            "type": "string"
+          },
+          "op": {
+            "description": "Vault operation: where, receive, release, or list",
+            "enum": [
+              "where",
+              "receive",
+              "release",
+              "list"
+            ],
+            "type": "string"
+          },
+          "handoff_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Path to the one-shot bundle handoff file for receive; read and deleted before delivery"
+          },
+          "delegation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Delegation id to release for release"
+          }
+        },
+        "required": [
+          "site",
+          "op"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     }
   ]
