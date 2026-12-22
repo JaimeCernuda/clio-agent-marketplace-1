@@ -95,8 +95,8 @@ minute and a few tens of thousands of elements; one 256 voxels on a side
 with several hundred pores took several minutes, under a gigabyte of memory,
 and gave several hundred thousand elements. A real scan with rough surfaces
 and many small pores takes longer than its voxel count suggests. Cropping to
-the region of interest with `read-ct-volume`, or meshing a downsampled copy
-first, gives a quick look at what the full run will produce.
+the region of interest with `read-ct-volume` limits the meshed domain; on a
+compute site, pilot sizing and check ordering follow `size-a-run`.
 
 ## A whole scanned part
 

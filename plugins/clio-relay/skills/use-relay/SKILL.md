@@ -47,7 +47,9 @@ written. That is the ordinary case, and it takes one call:
 3. `run(site=..., spec={"package": {"name": "<repo>.<package>",
    "parameters": {...}}})`. The script runs on a compute node; what it printed
    is in `run.log`, and `clio-run-result.json` records the parameters, the
-   command and how long it took.
+   command and how long it took. Read `size-a-run` before planning or sending
+   jobs: pilot sizing and when checks run relative to pilots and runs belong to
+   `size-a-run`.
 
 The next case is step 3 again with other parameters. A changed script is step
 2 with `force=true`. Another script of the same work is step 2 with the same
@@ -67,11 +69,12 @@ steps above.
 
 ## Reads never ask
 
-`describe`, `exec_read`, `files_read` and `packages_read` change nothing and
-never ask the person, so they suit planning. `describe` lists the sites,
-describes one (`site`) and observes a job or a service (`job`).
+`describe`, `exec_read`, `files_read`, `packages_read` and `runs_read` change
+nothing and never ask the person, so they suit planning. `describe` lists the
+sites, describes one (`site`) and observes a job or a service (`job`).
 `packages_read(site=..., match="lammps")` lists the packages the site's
-JARVIS root holds. `exec_read` runs one read-only command as an argument list
+JARVIS root holds. `runs_read` returns typed records of past runs when
+run-record memory is enabled. `exec_read` runs one read-only command as an argument list
 with no shell: listings and file reads, the scheduler's queries, a node's own
 state (`/proc`, `/sys`, `lscpu`, `free`), modules, quotas, `spack find` and
 JARVIS's reads. Anything else is refused and names `exec` as the next step.
@@ -81,6 +84,10 @@ JARVIS's reads. Anything else is refused and names `exec` as the next step.
 A site's facts are the site's own, not this skill's. `describe(site=...)`
 gives them:
 
+- `jarvis.python_version` (and `facts.jarvis.python_version`): the Python
+  version JARVIS runs package and script code under on the site, which may be
+  older than the Python on this machine (`packages` checks syntax and
+  `requires-python` against it before registering).
 - `facts.sched`: JARVIS's scheduler report: account, partitions (nodes, CPUs,
   memory, time limits), the MPI it found, and the site's skills. Idle node
   counts change by the minute; they hint when a job may start and cap no

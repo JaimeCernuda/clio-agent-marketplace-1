@@ -1,7 +1,7 @@
 ---
 name: fe-mesh-view
 title: Show a Finite-Element Mesh, Its Load Case and Results
-description: Use when a finite-element mesh or deck (.inp), a solver's results or a smoothed STL should be seen in the 3D view - the mesh itself, the supports and loads before any solve, a result colored and thresholded, a cut through the part - or drawn as a report figure.
+description: Use when a finite-element mesh or deck (.inp), a solver's results or a smoothed STL should be seen in the 3D view - the mesh itself, the supports and loads, a result colored and thresholded, a cut through the part - or drawn as a report figure.
 keywords:
 - level:L0
 - 3d
@@ -101,11 +101,11 @@ mesh is coarse. One viewport holds one threshold: to see high stress inside
 the part, threshold on the stress field; to see a section, threshold on a
 coordinate and color by the stress.
 
-## The load case, before any solve
+## Showing the load case
 
-A solve answers the question the deck asks, so the deck is what the person
-checks first. Once a deck has its supports and loads, export it and show it
-before running anything:
+A solve answers the question the deck asks. Once a deck has its supports and
+loads, export and show the load case (on a compute site, when checks run
+relative to pilots and runs follows `size-a-run`):
 
 - the 3D view colored by `SETUP`, so held and loaded faces are where the
   person expects them;
