@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-22
+
+### Changed
+
+- clio-relay 1.6.305: server: relay 2.0.10. A finished run's outputs are found under the execution's shared folder, a build or check job with no measured time is sized before it is submitted, and an operation the scheduler never received is not a job.
+- science-log 1.5.1: `run-a-study` is a short, general guide that gives its reasons,
+  without case-shaped passages, a fixed entry recipe or workflow internals. Injections
+  that repeated the skill or the stop hook are removed and the prompt fragments are
+  merged. A conclusion's caveats also say what the method cannot detect by design. The
+  plugin is covered by the L0 literal lint (`docs/science-log-audit-2026-12.md`).
+- scientific-method 0.8.3: `experimental-design`'s control example is general, and each
+  number in an acceptance criterion needs a source.
+- factorio 0.7.4: the practice prompt points measurements to the science log through
+  `run-a-study` without restating its rules.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added
