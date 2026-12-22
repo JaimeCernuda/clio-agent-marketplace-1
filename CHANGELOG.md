@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-22
+
+### Changed
+
+- science-log 1.5.2: `run-a-study` distinguishes an unfinished read from a failed
+  check, corrects misread verdicts by superseding the earlier observation without
+  hiding real failures or disagreements, closes conflicts only when later evidence
+  reconciles them, and separates an accepted conclusion from a saved report
+  (`docs/science-log-audit-2026-12.md`).
+
 ## [0.12.1] - 2026-12-22
 
 ### Changed
