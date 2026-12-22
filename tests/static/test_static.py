@@ -226,16 +226,32 @@ def test_weather_vendored_ecmwf_skills_match_their_lock() -> None:
         assert (folder / entry["license_file"]).is_file(), name
 
 
-def test_kicad_fork_skill_copies_match_their_pin() -> None:
-    plugin = PLUGINS / "kicad"
-    pin = _json(plugin / "fork-skills.json")
+PINS = sorted(PLUGINS.glob("*/fork-skills.json")) + sorted(
+    PLUGINS.glob("*/pinned-skills.json")
+)
+
+
+@pytest.mark.parametrize("path", PINS, ids=_ids(PINS))
+def test_pinned_skill_copies_match_their_pin(path: Path) -> None:
+    """Skills copied from another repository are byte for byte what the pin lists.
+
+    A pin names the repository and the 40-hex commit and hashes every copied file under
+    ``files``. A folder holds those files and nothing else, except the files the plugin
+    wrote itself, which the pin lists under ``own_files`` (kicad has none).
+    """
+    plugin = path.parent
+    pin = _json(path)
+    assert pin["repository"]
     assert re.match(r"^[0-9a-f]{40}$", pin["commit"])
-    folders = {name.split("/")[1] for name in pin["files"]}
-    copied = {
+    own = set(pin.get("own_files", []))
+    folders = {name.split("/")[1] for name in [*pin["files"], *own]}
+    present = {
         f"skills/{folder}/{rel}": digest
         for folder in sorted(folders)
         for rel, digest in _tree(plugin / "skills" / folder).items()
     }
+    assert own <= set(present), own - set(present)
+    copied = {name: digest for name, digest in present.items() if name not in own}
     assert copied == pin["files"]
 
 
