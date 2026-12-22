@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "science-log",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "A record of each study the agent runs to answer a question: what was asked, the possible answers, what was run and what came back, and the conclusion, each claim traceable to the calls behind it. The person reads it in the Science log tab.",
   "author": {
     "name": "IoWarp Team"

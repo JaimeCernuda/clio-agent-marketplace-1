@@ -138,6 +138,9 @@ One conclusion answers the question. Each claim cites its entries, and a number 
 the analysis call it came from. `confidence` and `caveats` say how sure it is and why.
 `relation` says whether it answers the question, shows its premise was wrong, or
 replaces an earlier conclusion. `unvalidated` lists what couldn't be checked here.
+`caveats` also name what the method can't see by design, such as values below what it
+resolves or cases outside the range it looked at, because a reader assumes a result
+covers everything unless told where it stops.
 
 The log refuses a conclusion while a check in scope has no outcome, unless
 `unvalidated` explains it. An objective check also needs a claim citing a passing run.

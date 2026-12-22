@@ -246,3 +246,17 @@ commands, and the `study-not-opened` injection is redundant with the hook.
     skills are released separately.
   - `ftetwild/mesh-from-segmentation` and `ct-volumes/pores-to-meshes` cite one
     titanium scan's numbers. They are outside science-log.
+
+## Second round (science-log 1.5.1)
+
+- **run-a-study.** One sentence in the conclusion section: `caveats` also name what the
+  method can't see by design (values below what it resolves, cases outside the range
+  it looked at), because a reader assumes a result covers everything unless told where
+  it stops. Take 2 reported a measured fraction without saying the method had a floor
+  and a fixed search range; nothing in the skill asked for that.
+- **Harness (clio-agent, separate branch).** The two lists noted above now come from
+  declarations: a tool declares itself bookkeeping (log, task, plan, view tools) and a
+  science turn is any agent whose resolved plugins carry the science log by its own
+  choice, not by a mode default. Answers to `ask_user` now record whether the person
+  took the option the asker recommended, so approval of the agent's choice isn't
+  reported as the person's choice.
