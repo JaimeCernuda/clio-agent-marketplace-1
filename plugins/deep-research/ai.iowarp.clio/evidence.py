@@ -713,17 +713,96 @@ def _paper_identity(paper: Mapping[str, Any]) -> str:
     return _title_key(str(paper.get("title") or "")) or str(paper.get("title") or "")
 
 
+_REF_SECTION = re.compile(
+    r"^(?:#{1,6}\s*)?(?:references|bibliography|works\s+cited|literature\s+cited)\s*#*\s*$",
+    re.IGNORECASE,
+)
+_LIST_OR_QUOTE = re.compile(r"^(?:[-*+•]\s+|\[\d+\]\s*|\d+[.)]\s+|[\"'“‘>])")
+
+
+def _titles_compatible_with(titles: list[str], paper_title: str) -> bool:
+    """True when no known usable title/heading contradicts ``paper_title``."""
+    pw = _title_words(paper_title)
+    return all(
+        _title_words(title) == pw or _is_truncated_of(title, paper_title)
+        for title in titles
+    )
+
+
+def _author_surnames(paper: Mapping[str, Any]) -> list[str]:
+    surnames: list[str] = []
+    for raw in paper.get("authors") or []:
+        text = str(raw).strip()
+        if not text or text.casefold() == "et al.":
+            continue
+        head = text.split(",", 1)[0] if "," in text else text
+        tokens = [tok for tok in _title_words(head) if len(tok) >= 3 and tok not in {"et", "al"}]
+        if tokens:
+            surnames.append(tokens[-1])
+    return surnames
+
+
+def _matches_standalone_title(
+    content: str, paper: Mapping[str, Any], paper_title: str, has_fragment: bool
+) -> bool:
+    """True when ``paper_title`` appears as a standalone document title block before References."""
+    pw = _title_words(paper_title)
+    if len(pw) < 4:
+        return False
+    raw_lines = content[:12000].splitlines()[:150]
+    entries: list[tuple[int, str]] = []
+    for idx, line in enumerate(raw_lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _REF_SECTION.match(stripped):
+            break
+        entries.append((idx, stripped))
+
+    raw_ids = paper.get("ids")
+    doi = str(raw_ids.get("doi") or "").lower() if isinstance(raw_ids, Mapping) else ""
+    surnames = _author_surnames(paper)
+
+    for pos in range(len(entries)):
+        if pos > 0 and entries[pos - 1][1][-1:] in ":;,":
+            continue
+        for span in (1, 2, 3):
+            if pos + span > len(entries):
+                break
+            chunk = entries[pos : pos + span]
+            if any(_LIST_OR_QUOTE.match(text) for _, text in chunk):
+                break
+            gap_ok = True
+            for prev_pair, cur_pair in zip(chunk, chunk[1:], strict=False):
+                max_gap = 2 if (_HEADING.match(prev_pair[1]) and _HEADING.match(cur_pair[1])) else 1
+                if cur_pair[0] - prev_pair[0] > max_gap:
+                    gap_ok = False
+                    break
+            if not gap_ok:
+                break
+            cleaned = [re.sub(r"^#{1,2}\s+|\s+#+$", "", text) for _, text in chunk]
+            if _title_words(" ".join(cleaned)) != pw:
+                continue
+            if has_fragment:
+                return True
+            first_line, last_line = chunk[0][0], chunk[-1][0]
+            nearby = "\n".join(raw_lines[max(0, first_line - 5) : min(len(raw_lines), last_line + 11)])
+            if doi and doi in nearby.casefold():
+                return True
+            nearby_words = set(_title_words(nearby))
+            if any(surname in nearby_words for surname in surnames):
+                return True
+            if not doi and not surnames and pos == 0:
+                return True
+    return False
+
+
 def _paper_from_records(
     records: list[Mapping[str, Any]],
     usable_titles: list[str],
     papers: Mapping[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Match a bibliography record from verified document content when URL/title missed.
-
-    Only matches when the resource lacks a complete title (empty, interstitial, pagination,
-    or a strict fragment of the bibliography title) and the document's own leading content
-    unambiguously corroborates a single literature record.
-    """
+    """Match a bibliography record strictly from this document's own title block, never prose mentions."""
     if not papers or not records:
         return None
     headings: list[str] = []
@@ -736,68 +815,38 @@ def _paper_from_records(
         if heading := _leading_heading(content):
             headings.append(heading)
 
-    # 1. Exact match on the document's own leading heading.
+    known_titles = sorted(set(usable_titles + headings))
+
+    # 1. Exact match on the document's own leading heading, with no contradictory title.
     heading_matches: dict[str, dict[str, Any]] = {}
     for heading in sorted(set(headings)):
         if found := paper_for("", papers, heading):
-            heading_matches.setdefault(_paper_identity(found), found)
+            p_title = " ".join(str(found.get("title") or "").split())
+            if _is_usable_title(p_title) and _titles_compatible_with(known_titles, p_title):
+                heading_matches.setdefault(_paper_identity(found), found)
     if len(heading_matches) == 1:
         return next(iter(heading_matches.values()))
 
     if not contents:
         return None
 
-    candidate_titles = sorted(set(usable_titles + headings))
-
-    def needs_title_match(paper_title: str) -> bool:
-        if not usable_titles:
-            return True
-        pw = _title_words(paper_title)
-        return any(
-            _title_words(title) == pw or _is_truncated_of(title, paper_title)
-            for title in candidate_titles
-        )
-
-    # 2. Corroborated DOI in the document's leading header (before references).
-    head_word_slices = [_title_words(content[:12000]) for content in contents]
-    doi_matches: dict[str, dict[str, Any]] = {}
-    for content, head_words in zip(contents, head_word_slices, strict=False):
-        head_dois = {raw.lower().rstrip(".)/;:,]") for raw in _DOI.findall(content[:4000])}
-        for doi in sorted(head_dois):
-            paper = papers.get("doi:" + doi)
-            if paper is None:
-                continue
-            p_title = " ".join(str(paper.get("title") or "").split())
-            if not _is_usable_title(p_title) or not needs_title_match(p_title):
-                continue
-            pw = _title_words(p_title)
-            corroborated = (len(pw) >= 4 and _contains_word_slice(pw, head_words)) or (
-                len(head_dois) == 1
-                and len(pw) >= _TITLE_WORDS
-                and any(
-                    _contains_word_slice(pw[i : i + _TITLE_WORDS], head_words)
-                    for i in range(len(pw) - _TITLE_WORDS + 1)
-                )
-            )
-            if corroborated:
-                doi_matches.setdefault(_paper_identity(paper), paper)
-    if len(doi_matches) == 1:
-        return next(iter(doi_matches.values()))
-
-    # 3. Full bibliography title (>= 4 words) printed contiguously in leading content.
+    # 2. Exact standalone document title block before References, with no contradictory title.
     unique_papers: dict[str, dict[str, Any]] = {}
     for paper in papers.values():
         unique_papers.setdefault(_paper_identity(paper), paper)
-    text_matches: dict[str, dict[str, Any]] = {}
+    title_matches: dict[str, dict[str, Any]] = {}
     for ident, paper in sorted(unique_papers.items()):
         p_title = " ".join(str(paper.get("title") or "").split())
-        pw = _title_words(p_title)
-        if len(pw) < 4 or not _is_usable_title(p_title) or not needs_title_match(p_title):
+        if not _is_usable_title(p_title) or not _titles_compatible_with(known_titles, p_title):
             continue
-        if any(_contains_word_slice(pw, head_words) for head_words in head_word_slices):
-            text_matches[ident] = paper
-    if len(text_matches) == 1:
-        return next(iter(text_matches.values()))
+        has_fragment = any(_is_truncated_of(title, p_title) for title in known_titles)
+        if any(
+            _matches_standalone_title(content, paper, p_title, has_fragment)
+            for content in contents
+        ):
+            title_matches[ident] = paper
+    if len(title_matches) == 1:
+        return next(iter(title_matches.values()))
     return None
 
 
@@ -823,8 +872,10 @@ def _select_citation_label(
     if paper is None:
         for title in sorted(usable, key=lambda t: (-len(_title_words(t)), -len(t), t)):
             if found := paper_for("", papers, title):
-                paper = found
-                break
+                found_title = " ".join(str(found.get("title") or "").split())
+                if _is_usable_title(found_title) and _titles_compatible_with(usable, found_title):
+                    paper = found
+                    break
     if paper is None and records:
         paper = _paper_from_records(records, usable, papers)
     paper_title = " ".join(str(paper.get("title") or "").split()) if paper is not None else ""

@@ -2043,3 +2043,91 @@ def test_consistent_source_titles_across_blocks_wrapped_headings_and_redirects()
     )
     assert rendered_keenable_plain.count(f"[Source](<{science_pdf_url}>)") == 2
 
+    # Prose/References mentions on untitled or interstitial pages, and pages with a distinct title, must not inherit a paper.
+    mention_records = evidence_mod.source_records(
+        [
+            fetch_row(
+                "untitled_pr",
+                "https://example.org/press",
+                "",
+                f"Press note: NASA highlighted {gurnett_full} (doi:10.1126/science.1241681). Voyager crossed in 2012.",
+            ),
+            fetch_row(
+                "cookie_refs",
+                "https://example.org/cookie-refs",
+                "Cookies must be enabled",
+                f"Brief summary of heliosphere news.\n\nReferences\n{gurnett_full}\nD. A. Gurnett et al., 10.1126/science.1241681.",
+            ),
+            fetch_row(
+                "distinct_full",
+                "https://example.org/commentary",
+                "Independent Commentary on Voyager Data",
+                f"# {gurnett_full}\n\nIndependent commentary quote here.",
+            ),
+        ],
+        {"task_1"},
+    )
+    c_pr = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Press note mentioned 2012 crossing.",
+            "evidence": [
+                {
+                    "task_handle": "untitled_pr",
+                    "source_url": "https://example.org/press",
+                    "source_title": "",
+                    "quote": "Voyager crossed in 2012.",
+                    "supports": "States 2012 crossing.",
+                }
+            ],
+        }
+    )
+    c_refs = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Summary noted heliosphere news.",
+            "evidence": [
+                {
+                    "task_handle": "cookie_refs",
+                    "source_url": "https://example.org/cookie-refs",
+                    "source_title": "Cookies must be enabled",
+                    "quote": "Brief summary of heliosphere news.",
+                    "supports": "States summary.",
+                }
+            ],
+        }
+    )
+    c_comm = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Commentary discussed Voyager data.",
+            "evidence": [
+                {
+                    "task_handle": "distinct_full",
+                    "source_url": "https://example.org/commentary",
+                    "source_title": "Independent Commentary on Voyager Data",
+                    "quote": "Independent commentary quote here.",
+                    "supports": "States commentary.",
+                }
+            ],
+        }
+    )
+    assert evidence_mod.diagnose_claims([c_pr, c_refs, c_comm], mention_records) == []
+    rendered_mentions = evidence_mod.render_report(
+        [
+            evidence_mod.ReportBlock(kind="source_fact", text="P.", claim_ids=[c_pr.claim_id]),
+            evidence_mod.ReportBlock(kind="source_fact", text="R.", claim_ids=[c_refs.claim_id]),
+            evidence_mod.ReportBlock(kind="source_fact", text="C.", claim_ids=[c_comm.claim_id]),
+        ],
+        [c_pr, c_refs, c_comm],
+        papers=gurnett_lit,
+        sources=mention_records,
+    )
+    assert gurnett_full not in rendered_mentions
+    assert "10.1126/science.1241681" not in rendered_mentions
+    assert rendered_mentions.count("[Source](<https://example.org/press>)") == 2
+    assert rendered_mentions.count("[Source](<https://example.org/cookie-refs>)") == 2
+    assert (
+        rendered_mentions.count(
+            "[Independent Commentary on Voyager Data](<https://example.org/commentary>)"
+        )
+        == 2
+    )
+
