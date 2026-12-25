@@ -1863,3 +1863,183 @@ def test_consistent_source_titles_across_blocks_wrapped_headings_and_redirects()
         assert "doi:10.1000/paper-a" in out
         assert "doi:10.1000/paper-b" in out
 
+    # Observed live PubMed 23811226 ("Cookies must be enabled") and Science pap.pdf (split H2s / plain lines).
+    pubmed_url = "https://pubmed.ncbi.nlm.nih.gov/23811226/"
+    pubmed_title = (
+        "Magnetic field observations as Voyager 1 entered the heliosheath depletion region"
+    )
+    pubmed_quote = "Voyager 1 entered the heliosheath depletion region in August 2012."
+    science_pdf_url = (
+        "https://www.science.org/cms/asset/07c39bc7-867e-43fe-b441-a242e6d513b6/pap.pdf"
+    )
+    exa_pdf_content = (
+        "# In Situ Observations of Interstellar\n"
+        "Science Express\n" * 9
+        + "## In Situ Observations of Interstellar\n\n"
+        "## Plasma With Voyager 1\n\n"
+        "D. A. Gurnett, W. S. Kurth, L. F. Burlaga, N. F. Ness\n\n"
+        f"{gurnett_q1}"
+    )
+    keenable_pdf_content = (
+        "header line\n" * 107
+        + "In Situ Observations of Interstellar\n"
+        "Plasma With Voyager 1\n"
+        "D. A. Gurnett, W. S. Kurth, L. F. Burlaga, N. F. Ness\n"
+        f"{gurnett_q2}"
+    )
+    live_records = evidence_mod.source_records(
+        [
+            fetch_row(
+                "pubmed_exa",
+                pubmed_url,
+                "Cookies must be enabled",
+                f"# {pubmed_title}\n\nDOI: 10.1126/science.1235451\n\n{pubmed_quote}",
+            ),
+            fetch_row("science_exa", science_pdf_url, "", exa_pdf_content),
+            fetch_row("science_keenable", science_pdf_url, "", keenable_pdf_content),
+            fetch_row(
+                "real_cookie_study",
+                "https://example.org/privacy-study",
+                "Cookies Must Be Enabled: Browser Privacy Study",
+                "# Site Banner\n\nStudy body.",
+            ),
+            fetch_row(
+                "section_stop",
+                "https://example.org/section-stop",
+                "",
+                "# Voyager 1 Magnetic Field\n\n## Voyager 1 Magnetic Field\n\n## Abstract\n\nBody.",
+            ),
+            fetch_row(
+                "press_release",
+                "https://example.org/nasa-news",
+                "NASA Spacecraft Embarks on Historic Journey",
+                (
+                    "# NASA Spacecraft Embarks on Historic Journey\n\n"
+                    f"Cites {gurnett_full} (doi:10.1126/science.1241681). {gurnett_q1}"
+                ),
+            ),
+        ],
+        {"task_1"},
+    )
+    assert live_records["pubmed_exa"]["source_title"] == pubmed_title
+    assert (
+        live_records["science_exa"]["source_title"]
+        == "In Situ Observations of Interstellar Plasma With Voyager 1"
+    )
+    assert (
+        live_records["real_cookie_study"]["source_title"]
+        == "Cookies Must Be Enabled: Browser Privacy Study"
+    )
+    assert live_records["section_stop"]["source_title"] == "Voyager 1 Magnetic Field"
+
+    claim_pubmed = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Voyager 1 entered the heliosheath depletion region.",
+            "evidence": [
+                {
+                    "task_handle": "pubmed_exa",
+                    "source_url": pubmed_url,
+                    "source_title": "Cookies must be enabled",
+                    "quote": pubmed_quote,
+                    "supports": "States entry into the heliosheath depletion region.",
+                }
+            ],
+        }
+    )
+    claim_keenable = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Plasma density increased by a factor of about 40.",
+            "evidence": [
+                {
+                    "task_handle": "science_keenable",
+                    "source_url": science_pdf_url,
+                    "source_title": "",
+                    "quote": gurnett_q2,
+                    "supports": "States the 40x density increase.",
+                }
+            ],
+        }
+    )
+    claim_press = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Press release noted the late-2012 event.",
+            "evidence": [
+                {
+                    "task_handle": "press_release",
+                    "source_url": "https://example.org/nasa-news",
+                    "source_title": "NASA Spacecraft Embarks on Historic Journey",
+                    "quote": gurnett_q1,
+                    "supports": "Press summary.",
+                }
+            ],
+        }
+    )
+    assert evidence_mod.diagnose_claims([claim_pubmed, claim_keenable, claim_press], live_records) == []
+    live_blocks = [
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Voyager 1 entered the heliosheath depletion region.",
+            claim_ids=[claim_pubmed.claim_id],
+        ),
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Plasma density increased by a factor of about 40.",
+            claim_ids=[claim_keenable.claim_id],
+        ),
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Press release noted the late-2012 event.",
+            claim_ids=[claim_press.claim_id],
+        ),
+    ]
+    # Without literature records: PubMed uses its H1, Keenable inherits sibling Exa's joined H2 title, press release stays distinct.
+    rendered_no_lit = evidence_mod.render_report(
+        live_blocks, [claim_pubmed, claim_keenable, claim_press], papers={}, sources=live_records
+    )
+    assert "Cookies must be enabled" not in rendered_no_lit
+    assert rendered_no_lit.count(f"[{pubmed_title}](<{pubmed_url}>)") == 2
+    assert (
+        rendered_no_lit.count(
+            f"[In Situ Observations of Interstellar Plasma With Voyager 1](<{science_pdf_url}>)"
+        )
+        == 2
+    )
+    assert (
+        rendered_no_lit.count(
+            "[NASA Spacecraft Embarks on Historic Journey](<https://example.org/nasa-news>)"
+        )
+        == 2
+    )
+
+    # Keenable alone with literature record resolves via exact corroborated title without relabeling press release.
+    gurnett_lit = {
+        "doi:10.1126/science.1241681": {
+            "title": gurnett_full,
+            "authors": ["D. A. Gurnett"],
+            "year": 2013,
+            "venue": "Science",
+            "ids": {"doi": "10.1126/science.1241681"},
+        }
+    }
+    keenable_only = {"science_keenable": live_records["science_keenable"], "press_release": live_records["press_release"]}
+    rendered_keenable_lit = evidence_mod.render_report(
+        [live_blocks[1], live_blocks[2]],
+        [claim_keenable, claim_press],
+        papers=gurnett_lit,
+        sources=keenable_only,
+    )
+    assert rendered_keenable_lit.count(f"[{gurnett_full}](<{science_pdf_url}>)") == 2
+    assert "doi:10.1126/science.1241681" in rendered_keenable_lit
+    assert (
+        rendered_keenable_lit.count(
+            "[NASA Spacecraft Embarks on Historic Journey](<https://example.org/nasa-news>)"
+        )
+        == 2
+    )
+
+    # Keenable alone without literature or heading sibling falls back to Source without guessing.
+    rendered_keenable_plain = evidence_mod.render_report(
+        [live_blocks[1]], [claim_keenable], papers={}, sources={"science_keenable": live_records["science_keenable"]}
+    )
+    assert rendered_keenable_plain.count(f"[Source](<{science_pdf_url}>)") == 2
+

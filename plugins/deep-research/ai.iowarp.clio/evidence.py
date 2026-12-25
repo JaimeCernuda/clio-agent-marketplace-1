@@ -113,10 +113,19 @@ class ReviewReport(dspy.Signature):
     proposal. Its factual scope must fit its mapped claims and passages; inferred,
     supplied, calculated and proposed content must be clearly labelled in prose.
     Flag dropped claims' sources, unsupported connective assertions and citation
-    mismatches. Source citations are rendered from the block map; review its
-    completeness as well as the resulting text. Use owner=report for prose/map
-    faults. Do not require supplied scenario numbers or proposed acceptance gates
-    to be empirical measurements. Do not invent stronger user requirements.
+    mismatches. Source citations and References are rendered by the flow from the
+    block map, and any trailing Unresolved questions and Rejected claims sections
+    are appended by the flow from unresolved_gaps and rejected_claims; the writer
+    does not author or remove those appended audit sections. Do not ask the writer
+    (owner=report) to delete the flow-appended Rejected claims section or flag a
+    rejected claim merely because it is unused in the report prose: that section
+    explicitly records unverified claims that are not findings. Still flag actual
+    defects: prose that treats a rejected claim as a finding (owner=report), a
+    genuine finding wrongly rejected or an inaccurate ledger entry/unresolved gap
+    (owner=audit), or broken citation labels and completeness faults. Use
+    owner=report for prose/map faults. Do not require supplied scenario numbers or
+    proposed acceptance gates to be empirical measurements. Do not invent stronger
+    user requirements.
 
     Keep covered search-engine or search-source diagnostics internal: when an
     aggregate search returned adequate results through another engine or source,
@@ -653,6 +662,18 @@ def paper_for(
     return papers.get(key) if key else None
 
 
+def _contains_word_slice(needle: list[str], haystack: list[str]) -> bool:
+    """True when ``needle`` appears as a contiguous slice inside ``haystack``."""
+    size = len(needle)
+    if not size or len(haystack) < size:
+        return False
+    first = needle[0]
+    return any(
+        haystack[idx] == first and haystack[idx : idx + size] == needle
+        for idx in range(len(haystack) - size + 1)
+    )
+
+
 def _is_truncated_of(shorter: str, longer: str) -> bool:
     """True when ``shorter`` is a contiguous multi-word fragment of ``longer``."""
     sw = _title_words(shorter)
@@ -661,7 +682,7 @@ def _is_truncated_of(shorter: str, longer: str) -> bool:
     lw = _title_words(longer)
     if len(lw) <= len(sw):
         return False
-    return any(lw[idx : idx + len(sw)] == sw for idx in range(len(lw) - len(sw) + 1))
+    return _contains_word_slice(sw, lw)
 
 
 def _best_source_title(titles: list[str]) -> str:
@@ -682,11 +703,110 @@ def _best_source_title(titles: list[str]) -> str:
     return max(ranked, key=lambda title: (len(_title_words(title)), len(title), title))
 
 
+def _paper_identity(paper: Mapping[str, Any]) -> str:
+    raw_ids = paper.get("ids")
+    ids = raw_ids if isinstance(raw_ids, Mapping) else {}
+    if ids.get("doi"):
+        return "doi:" + str(ids["doi"]).lower()
+    if ids.get("arxiv"):
+        return "arxiv:" + re.sub(r"v\d+$", "", str(ids["arxiv"]).lower())
+    return _title_key(str(paper.get("title") or "")) or str(paper.get("title") or "")
+
+
+def _paper_from_records(
+    records: list[Mapping[str, Any]],
+    usable_titles: list[str],
+    papers: Mapping[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Match a bibliography record from verified document content when URL/title missed.
+
+    Only matches when the resource lacks a complete title (empty, interstitial, pagination,
+    or a strict fragment of the bibliography title) and the document's own leading content
+    unambiguously corroborates a single literature record.
+    """
+    if not papers or not records:
+        return None
+    headings: list[str] = []
+    contents: list[str] = []
+    for record in records:
+        content = str(record.get("content") or "")
+        if not content:
+            continue
+        contents.append(content)
+        if heading := _leading_heading(content):
+            headings.append(heading)
+
+    # 1. Exact match on the document's own leading heading.
+    heading_matches: dict[str, dict[str, Any]] = {}
+    for heading in sorted(set(headings)):
+        if found := paper_for("", papers, heading):
+            heading_matches.setdefault(_paper_identity(found), found)
+    if len(heading_matches) == 1:
+        return next(iter(heading_matches.values()))
+
+    if not contents:
+        return None
+
+    candidate_titles = sorted(set(usable_titles + headings))
+
+    def needs_title_match(paper_title: str) -> bool:
+        if not usable_titles:
+            return True
+        pw = _title_words(paper_title)
+        return any(
+            _title_words(title) == pw or _is_truncated_of(title, paper_title)
+            for title in candidate_titles
+        )
+
+    # 2. Corroborated DOI in the document's leading header (before references).
+    head_word_slices = [_title_words(content[:12000]) for content in contents]
+    doi_matches: dict[str, dict[str, Any]] = {}
+    for content, head_words in zip(contents, head_word_slices, strict=False):
+        head_dois = {raw.lower().rstrip(".)/;:,]") for raw in _DOI.findall(content[:4000])}
+        for doi in sorted(head_dois):
+            paper = papers.get("doi:" + doi)
+            if paper is None:
+                continue
+            p_title = " ".join(str(paper.get("title") or "").split())
+            if not _is_usable_title(p_title) or not needs_title_match(p_title):
+                continue
+            pw = _title_words(p_title)
+            corroborated = (len(pw) >= 4 and _contains_word_slice(pw, head_words)) or (
+                len(head_dois) == 1
+                and len(pw) >= _TITLE_WORDS
+                and any(
+                    _contains_word_slice(pw[i : i + _TITLE_WORDS], head_words)
+                    for i in range(len(pw) - _TITLE_WORDS + 1)
+                )
+            )
+            if corroborated:
+                doi_matches.setdefault(_paper_identity(paper), paper)
+    if len(doi_matches) == 1:
+        return next(iter(doi_matches.values()))
+
+    # 3. Full bibliography title (>= 4 words) printed contiguously in leading content.
+    unique_papers: dict[str, dict[str, Any]] = {}
+    for paper in papers.values():
+        unique_papers.setdefault(_paper_identity(paper), paper)
+    text_matches: dict[str, dict[str, Any]] = {}
+    for ident, paper in sorted(unique_papers.items()):
+        p_title = " ".join(str(paper.get("title") or "").split())
+        pw = _title_words(p_title)
+        if len(pw) < 4 or not _is_usable_title(p_title) or not needs_title_match(p_title):
+            continue
+        if any(_contains_word_slice(pw, head_words) for head_words in head_word_slices):
+            text_matches[ident] = paper
+    if len(text_matches) == 1:
+        return next(iter(text_matches.values()))
+    return None
+
+
 def _select_citation_label(
     urls: list[str],
     titles: list[str],
     papers: Mapping[str, dict[str, Any]],
     fallback_urls: list[str] | None = None,
+    records: list[Mapping[str, Any]] | None = None,
 ) -> tuple[str, dict[str, Any] | None]:
     """Resolve one consistent link label and matched bibliography for a cited source."""
     paper: dict[str, Any] | None = None
@@ -705,6 +825,8 @@ def _select_citation_label(
             if found := paper_for("", papers, title):
                 paper = found
                 break
+    if paper is None and records:
+        paper = _paper_from_records(records, usable, papers)
     paper_title = " ".join(str(paper.get("title") or "").split()) if paper is not None else ""
     if _is_usable_title(paper_title):
         return paper_title, paper
@@ -792,7 +914,9 @@ def _resolved_citations(
             ):
                 fallback_urls.append(req_url)
 
-        resolved[uk] = _select_citation_label(primary_urls, titles, papers, fallback_urls)
+        resolved[uk] = _select_citation_label(
+            primary_urls, titles, papers, fallback_urls, matched_records
+        )
     return resolved
 
 
@@ -879,6 +1003,39 @@ def render_report(
 #: the source record. Some pages put a whole funding or citation note in their title.
 TITLE_CHARS = 120
 _H1 = re.compile(r"^#(?!#)\s+(.+?)(?:\s+#+)?$")
+_HEADING = re.compile(r"^(#{1,2})(?!#)\s+(.+?)(?:\s+#+)?$")
+_METADATA_LINE = re.compile(r"^(?:https?://|url\s*:|doi\s*:|by\s+)", re.IGNORECASE)
+_SECTION_HEADINGS = frozenset(
+    {
+        "abstract",
+        "acknowledgements",
+        "acknowledgments",
+        "appendices",
+        "appendix",
+        "author contributions",
+        "authors",
+        "background",
+        "bibliography",
+        "conclusion",
+        "conclusions",
+        "contents",
+        "discussion",
+        "footnotes",
+        "introduction",
+        "keywords",
+        "materials and methods",
+        "methodology",
+        "methods",
+        "notes",
+        "overview",
+        "references",
+        "results",
+        "summary",
+        "supplementary material",
+        "supporting information",
+        "table of contents",
+    }
+)
 _PAGE_RANGE = re.compile(
     r"^(?:"
     r"(?:(?:vol\.?|no\.?|iss\.?)\s*\d+[\s,:;-]*)*"
@@ -887,16 +1044,84 @@ _PAGE_RANGE = re.compile(
     r")$",
     re.IGNORECASE,
 )
+_INTERSTITIAL_TITLE = re.compile(
+    r"^(?:"
+    r"(?:please\s+)?(?:enable|turn\s+on)\s+(?:cookies|javascript)"
+    r"(?:\s+(?:and|or)\s+(?:cookies|javascript))?|"
+    r"(?:cookies|javascript)(?:\s+(?:and|or)\s+(?:cookies|javascript))?\s+"
+    r"(?:(?:must|need\s+to|should)\s+be\s+enabled|(?:are|is)\s+(?:disabled|required|not\s+enabled))|"
+    r"(?:40[134]|429|50[0234])\s+(?:unauthorized|forbidden|not\s+found|too\s+many\s+requests|"
+    r"internal\s+server\s+error|bad\s+gateway|service\s+unavailable|gateway\s+timeout)|"
+    r"access\s+denied|just\s+a\s+moment(?:\.\.\.|…)?|attention\s+required|"
+    r"verify\s+you\s+are\s+human|are\s+you\s+a\s+robot|robot\s+or\s+human|security\s+check|"
+    r"captcha(?:\s+required)?"
+    r")[.!?\s]*$",
+    re.IGNORECASE,
+)
 
 
 def _is_usable_title(title: str) -> bool:
-    """True when ``title`` is non-empty and not a bare pagination or page-range label."""
+    """True when ``title`` is non-empty and not a bare pagination or interstitial notice."""
     text = " ".join(title.split())
-    return bool(text) and _PAGE_RANGE.fullmatch(text) is None
+    return (
+        bool(text)
+        and _PAGE_RANGE.fullmatch(text) is None
+        and _INTERSTITIAL_TITLE.fullmatch(text) is None
+    )
+
+
+def _is_continuation_heading(text: str) -> bool:
+    return (
+        _is_usable_title(text)
+        and _METADATA_LINE.match(text) is None
+        and " ".join(_title_words(text)) not in _SECTION_HEADINGS
+    )
+
+
+def _repeated_heading_continuation(lines: list[str], start_idx: int, first: str) -> str:
+    """Join same-level continuation headings when the leading H1 repeats near the top of a document."""
+    seen = 0
+    for idx in range(start_idx, len(lines)):
+        stripped = lines[idx].strip()
+        if not stripped:
+            continue
+        seen += 1
+        match = _HEADING.match(stripped)
+        if match:
+            level = match.group(1)
+            heading = " ".join(match.group(2).split())
+            if heading.casefold() == first.casefold():
+                parts = [heading]
+                blanks = 0
+                for nxt in lines[idx + 1 :]:
+                    nxt_stripped = nxt.strip()
+                    if not nxt_stripped:
+                        blanks += 1
+                        if blanks > 2:
+                            break
+                        continue
+                    nxt_match = _HEADING.match(nxt_stripped)
+                    if not nxt_match or nxt_match.group(1) != level:
+                        break
+                    cont = " ".join(nxt_match.group(2).split())
+                    if (
+                        not _is_continuation_heading(cont)
+                        or cont.casefold() == parts[-1].casefold()
+                        or len(parts) >= 4
+                        or len(" ".join([*parts, cont])) > TITLE_CHARS
+                    ):
+                        break
+                    parts.append(cont)
+                    blanks = 0
+                if len(parts) > 1:
+                    return " ".join(parts)
+        if seen >= 40:
+            break
+    return ""
 
 
 def _leading_heading(content: str) -> str:
-    """Leading top-level Markdown heading from ``content``, joining wrapped ``# `` lines."""
+    """Leading top-level Markdown heading from ``content``, joining wrapped title headings."""
     lines = content.splitlines()
     seen = 0
     for idx, line in enumerate(lines):
@@ -919,7 +1144,9 @@ def _leading_heading(content: str) -> str:
                     if not _is_usable_title(part):
                         break
                     parts.append(part)
-                return " ".join(parts)
+                if len(parts) > 1:
+                    return " ".join(parts)
+                return _repeated_heading_continuation(lines, idx + 1, first) or first
         if seen >= 10:
             break
     return ""
