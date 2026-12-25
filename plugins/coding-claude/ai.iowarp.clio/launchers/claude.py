@@ -52,6 +52,7 @@ class ClaudeLauncher:
             "details": {
                 "binary": os.path.abspath(adapter),
                 "cli": os.path.abspath(cli),
+                "requires_host_fence": True,
             },
         }
 
