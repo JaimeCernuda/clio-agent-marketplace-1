@@ -245,7 +245,7 @@ def source_records(
             "result_reference": reference,
             "source_url": url,
             "requested_url": str(body.get("requested_url") or body.get("target") or url),
-            "source_title": str(body.get("title") or ""),
+            "source_title": _source_title(str(body.get("title") or ""), content),
             "http_status": status,
             "retrieved_at": task.get("terminal_at"),
             "content_sha256": content_hash,
@@ -597,6 +597,8 @@ def _title_key(title: str) -> str:
     A researcher often reads a paper's text on another host than the record's (a
     publisher PDF, a repository copy): the page's own title still names the work.
     """
+    if not _is_usable_title(title):
+        return ""
     words = re.sub(r"[^\w]+", " ", unicodedata.normalize("NFKC", title).casefold()).split()
     return "title:" + " ".join(words) if len(words) >= _TITLE_WORDS else ""
 
@@ -647,19 +649,33 @@ def paper_for(
     return papers.get(key) if key else None
 
 
+def _citation_label(
+    url: str, title: str, papers: Mapping[str, dict[str, Any]]
+) -> tuple[str, dict[str, Any] | None]:
+    """Consistent link label and matched bibliography for inline citations and References."""
+    paper = paper_for(url, papers, title)
+    paper_title = " ".join(str(paper.get("title") or "").split()) if paper is not None else ""
+    source_title = " ".join(title.split())
+    if _is_usable_title(paper_title):
+        return paper_title, paper
+    if _is_usable_title(source_title):
+        return source_title, paper
+    return "Source", paper
+
+
 def _reference(url: str, title: str, papers: Mapping[str, dict[str, Any]]) -> str:
     """One References entry: the cited link, with the work's bibliography when known."""
-    paper = paper_for(url, papers, title)
-    link = lambda label: f"[{_markdown_label(label)}](<{url.replace('>', '%3E')}>)"  # noqa: E731
+    label, paper = _citation_label(url, title, papers)
+    link = lambda text: f"[{_markdown_label(text)}](<{url.replace('>', '%3E')}>)"  # noqa: E731
     if paper is None:
-        return f"- {link(_short_title(title))}"
+        return f"- {link(_short_title(label))}"
     authors = [str(a) for a in paper.get("authors") or [] if str(a) != "et al."]
     names = ", ".join(authors[:3])
     if names and (len(authors) > 3 or "et al." in (paper.get("authors") or [])):
         names += " et al."
     year = f" ({paper['year']})" if paper.get("year") else ""
     entry = f"- {names}{year}. " if names or year else "- "
-    entry += link(str(paper.get("title") or title)) + "."
+    entry += link(label) + "."
     if paper.get("venue"):
         entry += f" *{_markdown_label(str(paper['venue']))}*."
     doi = (paper.get("ids") or {}).get("doi") if isinstance(paper.get("ids"), Mapping) else None
@@ -681,6 +697,7 @@ def render_report(
     and DOI.
     """
     known = {claim.claim_id: claim for claim in claims}
+    paper_map = papers or {}
     parts = []
     used: dict[str, str] = {}
     for block in blocks:
@@ -692,7 +709,7 @@ def render_report(
             raise ValueError(f"Unknown report claim ID: {missing[0]}")
         for claim_id in block.claim_ids:
             for evidence in known[claim_id].evidence if claim_id in known else []:
-                citations.setdefault(evidence.source_url, evidence.source_title or "Source")
+                citations.setdefault(evidence.source_url, evidence.source_title)
         text = block.text.replace("\r\n", "\n").strip("\n")
         if missing and unknown is not None:
             # Rendered on request only (``unknown`` collects them): the text stays,
@@ -702,7 +719,8 @@ def render_report(
         if citations:
             links = []
             for url, title in citations.items():
-                safe_title = _markdown_label(_short_title(title))
+                label, _ = _citation_label(url, title, paper_map)
+                safe_title = _markdown_label(_short_title(label))
                 links.append(f"[{safe_title}](<{url.replace('>', '%3E')}>)")
             text += ("\n\n" if "\n" in text else " ") + " ".join(links)
             used.update(citations)
@@ -710,7 +728,7 @@ def render_report(
     if used:
         parts.append(
             "## References\n\n"
-            + "\n".join(_reference(url, title, papers or {}) for url, title in used.items())
+            + "\n".join(_reference(url, title, paper_map) for url, title in used.items())
         )
     return "\n\n".join(parts)
 
@@ -718,6 +736,45 @@ def render_report(
 #: Characters of a fetched page's title shown in a citation; the full title stays in
 #: the source record. Some pages put a whole funding or citation note in their title.
 TITLE_CHARS = 120
+_PAGE_RANGE = re.compile(
+    r"^(?:"
+    r"(?:(?:vol\.?|no\.?|iss\.?)\s*\d+[\s,:;-]*)*"
+    r"(?:(?:pp?\.?|pages?)\s*\d+(?:\s*(?:\.\.+|[-–—])\s*\d+)?|"
+    r"(?:\d+[\s,:;]+)*\d+\s*(?:\.\.+|[-–—])\s*\d+)"
+    r")$",
+    re.IGNORECASE,
+)
+
+
+def _is_usable_title(title: str) -> bool:
+    """True when ``title`` is non-empty and not a bare pagination or page-range label."""
+    text = " ".join(title.split())
+    return bool(text) and _PAGE_RANGE.fullmatch(text) is None
+
+
+def _leading_heading(content: str) -> str:
+    """Leading top-level Markdown heading from ``content``, when usable as a title."""
+    seen = 0
+    for line in content.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        seen += 1
+        if match := re.match(r"^#(?!#)\s+(.+?)(?:\s+#+)?$", stripped):
+            heading = " ".join(match.group(1).split())
+            if _is_usable_title(heading):
+                return heading
+        if seen >= 10:
+            break
+    return ""
+
+
+def _source_title(raw_title: str, content: str) -> str:
+    """Keep a usable fetched title; prefer the document's leading heading for empty or pagination labels."""
+    cleaned = " ".join(raw_title.split())
+    if _is_usable_title(cleaned):
+        return cleaned
+    return _leading_heading(content) or cleaned
 
 
 def _short_title(title: str) -> str:

@@ -1463,3 +1463,133 @@ def test_redirected_web_fetch_binds_claims_cited_by_requested_url() -> None:
         }
     )
     assert evidence_mod.diagnose_claims([verified], records) == []
+
+
+def test_pagination_and_empty_titles_use_leading_heading_without_dropping_numeric_titles() -> None:
+    """Observed Gurnett PDF pagination/empty titles, plain numeric titles, and bad paper title."""
+
+    evidence_mod = import_plugin_module(PLUGIN, "evidence.py")
+
+    url = (
+        "https://space.physics.uiowa.edu/~dag/publications/"
+        "2013_InSituObservationsOfInterstellarPlasmaWaveVoyager1_SCIENCE.pdf"
+    )
+    quote = "Electron plasma oscillations were observed from 23 October to 27 November 2012."
+    expected = "In Situ Observations of Interstellar Plasma with Voyager 1"
+
+    def fetch_row(handle: str, target_url: str, title: str, content: str) -> dict[str, Any]:
+        return {
+            "task": {
+                "handle": handle,
+                "kind": "MCP",
+                "status": "completed",
+                "tool": "fetch",
+                "backend": {"server": "web"},
+                "owner": {"assignment_id": "task_1"},
+            },
+            "result_reference": {
+                "session_id": "title-check",
+                "scope": "tool",
+                "content_id": handle,
+                "sha256": hashlib.sha256(content.encode()).hexdigest(),
+            },
+            "value": {
+                "ok": True,
+                "status": 200,
+                "url": target_url,
+                "requested_url": target_url,
+                "title": title,
+                "content": content,
+            },
+        }
+
+    records = evidence_mod.source_records(
+        [
+            fetch_row("parallel_pdf", url, "1478 1489..1492", f"# {expected}\n\n{quote}"),
+            fetch_row("exa_pdf", url, "", f"# {expected}\nURL: {url}\n\n{quote}"),
+            fetch_row("num_1984", "https://example.org/1984", "1984", "# Site Banner\n\nBody."),
+            fetch_row("num_2001", "https://example.org/2001", "2001", "# Site Banner\n\nBody."),
+            fetch_row("unheaded_pdf", "https://example.org/raw.pdf", "1478 1489..1492", quote),
+        ],
+        {"task_1"},
+    )
+    assert records["parallel_pdf"]["source_title"] == expected
+    assert records["exa_pdf"]["source_title"] == expected
+    assert records["num_1984"]["source_title"] == "1984"
+    assert records["num_2001"]["source_title"] == "2001"
+    assert records["unheaded_pdf"]["source_title"] == "1478 1489..1492"
+
+    claim_pdf = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Voyager 1 observed electron plasma oscillations in late 2012.",
+            "evidence": [
+                {
+                    "task_handle": "parallel_pdf",
+                    "source_url": url,
+                    "source_title": "1478 1489..1492",
+                    "quote": quote,
+                    "supports": "Documents the late-2012 plasma oscillation event.",
+                }
+            ],
+        }
+    )
+    assert evidence_mod.diagnose_claims([claim_pdf], records) == []
+    assert claim_pdf.evidence[0].source_title == expected
+    blocks = [
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Voyager 1 observed electron plasma oscillations in late 2012.",
+            claim_ids=[claim_pdf.claim_id],
+        )
+    ]
+
+    # Bad page-range title in literature metadata must not leak into inline or References links.
+    bad_papers = {
+        "url:" + evidence_mod.url_key(url): {
+            "title": "1478 1489..1492",
+            "authors": ["D. A. Gurnett"],
+            "year": 2013,
+            "ids": {"doi": "10.1126/science.1241681"},
+        }
+    }
+    rendered = evidence_mod.render_report(blocks, [claim_pdf], papers=bad_papers)
+    assert "1478 1489..1492" not in rendered
+    assert rendered.count(f"[{expected}](<{url}>)") == 2
+
+    # When both source and paper metadata hold only pagination, inline and References stay consistent.
+    raw_claim = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Observed plasma oscillations.",
+            "evidence": [
+                {
+                    "task_handle": "unheaded_pdf",
+                    "source_url": "https://example.org/raw.pdf",
+                    "source_title": "1478 1489..1492",
+                    "quote": quote,
+                    "supports": "Documents plasma oscillations.",
+                }
+            ],
+        }
+    )
+    assert evidence_mod.diagnose_claims([raw_claim], records) == []
+    raw_papers = {
+        "url:" + evidence_mod.url_key("https://example.org/raw.pdf"): {
+            "title": "1478 1489..1492",
+            "authors": ["D. A. Gurnett"],
+            "year": 2013,
+        }
+    }
+    raw_rendered = evidence_mod.render_report(
+        [
+            evidence_mod.ReportBlock(
+                kind="source_fact",
+                text="Observed plasma oscillations.",
+                claim_ids=[raw_claim.claim_id],
+            )
+        ],
+        [raw_claim],
+        papers=raw_papers,
+    )
+    assert "1478 1489..1492" not in raw_rendered
+    assert raw_rendered.count("[Source](<https://example.org/raw.pdf>)") == 2
+
