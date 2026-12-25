@@ -228,7 +228,7 @@ class ReportSynthesis:
             typed: list[ReportBlock] = []
             try:
                 typed = [ReportBlock.model_validate(row) for row in blocks]
-                report = render_report(typed, audit.verified, audit._papers)
+                report = render_report(typed, audit.verified, audit._papers, sources=audit._sources)
             except (ValidationError, ValueError) as exc:
                 issues.append(
                     ReviewIssue(owner="report", excerpt=str(blocks), reason=str(exc)).model_dump()
@@ -237,7 +237,9 @@ class ReportSynthesis:
                     # Cited claims the ledger does not verify: render the report with
                     # those passages marked, so it is never lost for one bad citation.
                     unknown: list[str] = []
-                    report = render_report(typed, audit.verified, audit._papers, unknown)
+                    report = render_report(
+                        typed, audit.verified, audit._papers, unknown, sources=audit._sources
+                    )
                     await self.ctx.record_event(
                         {
                             "event": "report_cites_unverified_claims",

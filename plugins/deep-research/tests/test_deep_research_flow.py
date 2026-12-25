@@ -1593,3 +1593,183 @@ def test_pagination_and_empty_titles_use_leading_heading_without_dropping_numeri
     assert "1478 1489..1492" not in raw_rendered
     assert raw_rendered.count("[Source](<https://example.org/raw.pdf>)") == 2
 
+
+def test_consistent_source_titles_across_blocks_wrapped_headings_and_redirects() -> None:
+    """Consistent order-independent titles per cited source, wrapped H1s, and DOI redirects."""
+
+    evidence_mod = import_plugin_module(PLUGIN, "evidence.py")
+
+    gurnett_url = (
+        "https://space.physics.uiowa.edu/~dag/publications/"
+        "2013_InSituObservationsOfInterstellarPlasmaWaveVoyager1_SCIENCE.pdf"
+    )
+    gurnett_full = "In Situ Observations of Interstellar Plasma with Voyager 1"
+    gurnett_short = "In Situ Observations of Interstellar"
+    gurnett_q1 = "Electron plasma oscillations were observed from 23 October to 27 November 2012."
+    gurnett_q2 = "The plasma density increased abruptly by a factor of about 40."
+
+    stone_req = "https://www.science.org/doi/pdf/10.1126/science.1236408"
+    stone_asset = "https://www.science.org/cms/asset/stone-2013/pap.pdf"
+    stone_full = (
+        "Voyager 1 Observes Low-Energy Galactic Cosmic Rays in a Region "
+        "Depleted of Heliospheric Ions"
+    )
+    stone_mid = "Galactic Cosmic Rays in a Region"
+    stone_quote = "Voyager 1 observed an abrupt increase in galactic cosmic rays."
+
+    def fetch_row(
+        handle: str,
+        target_url: str,
+        title: str,
+        content: str,
+        *,
+        requested_url: str | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "task": {
+                "handle": handle,
+                "kind": "MCP",
+                "status": "completed",
+                "tool": "fetch",
+                "backend": {"server": "web"},
+                "owner": {"assignment_id": "task_1"},
+            },
+            "result_reference": {
+                "session_id": "consistent-title-check",
+                "scope": "tool",
+                "content_id": handle,
+                "sha256": hashlib.sha256(content.encode()).hexdigest(),
+            },
+            "value": {
+                "ok": True,
+                "status": 200,
+                "url": target_url,
+                "requested_url": requested_url or target_url,
+                "title": title,
+                "content": content,
+            },
+        }
+
+    records = evidence_mod.source_records(
+        [
+            fetch_row(
+                "gurnett_wrapped",
+                gurnett_url,
+                gurnett_short,
+                f"# {gurnett_short}\n# Plasma with Voyager 1\n\n{gurnett_q1}",
+            ),
+            fetch_row(
+                "stone_wrapped",
+                "https://example.org/stone-wrapped.pdf",
+                stone_mid,
+                (
+                    "# Voyager 1 Observes Low-Energy\n"
+                    f"# {stone_mid}\n"
+                    "# Depleted of Heliospheric Ions\n\n"
+                    f"{stone_quote}"
+                ),
+            ),
+            fetch_row(
+                "stone_redirect",
+                stone_asset,
+                stone_mid,
+                f"# {stone_mid}\n\n{stone_quote}",
+                requested_url=stone_req,
+            ),
+            fetch_row(
+                "stone_unmatched",
+                "https://example.org/stone-partial-only.pdf",
+                stone_mid,
+                f"Voyager 1 Observes Low-Energy\n# {stone_mid}\nDepleted of Heliospheric Ions\n\n{stone_quote}",
+            ),
+        ],
+        {"task_1"},
+    )
+    assert records["gurnett_wrapped"]["source_title"] == gurnett_full
+    assert records["stone_wrapped"]["source_title"] == stone_full
+    assert records["stone_unmatched"]["source_title"] == stone_mid
+
+    # Two claims for the same Gurnett URL with conflicting full vs truncated titles.
+    claim_full = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Late-2012 plasma oscillations were detected.",
+            "evidence": [
+                {
+                    "task_handle": "gurnett_wrapped",
+                    "source_url": gurnett_url,
+                    "source_title": gurnett_full,
+                    "quote": gurnett_q1,
+                    "supports": "States the late-2012 oscillation interval.",
+                }
+            ],
+        }
+    )
+    claim_short = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Plasma density rose by a factor of about 40.",
+            "evidence": [
+                {
+                    "task_handle": "gurnett_alt",
+                    "source_url": gurnett_url,
+                    "source_title": gurnett_short,
+                    "quote": gurnett_q2,
+                    "supports": "States the 40x density increase.",
+                }
+            ],
+        }
+    )
+    claim_stone = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Galactic cosmic rays increased abruptly.",
+            "evidence": [
+                {
+                    "task_handle": "stone_redirect",
+                    "source_url": stone_asset,
+                    "source_title": stone_mid,
+                    "quote": stone_quote,
+                    "supports": "States the cosmic ray increase.",
+                }
+            ],
+        }
+    )
+    blocks_ab = [
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Late-2012 plasma oscillations were detected.",
+            claim_ids=[claim_full.claim_id],
+        ),
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Plasma density rose by a factor of about 40.",
+            claim_ids=[claim_short.claim_id],
+        ),
+        evidence_mod.ReportBlock(
+            kind="source_fact",
+            text="Galactic cosmic rays increased abruptly.",
+            claim_ids=[claim_stone.claim_id],
+        ),
+    ]
+    blocks_ba = [blocks_ab[1], blocks_ab[0], blocks_ab[2]]
+    papers = {
+        "doi:10.1126/science.1236408": {
+            "title": stone_full,
+            "authors": ["E. C. Stone"],
+            "year": 2013,
+            "venue": "Science",
+            "ids": {"doi": "10.1126/science.1236408"},
+        }
+    }
+
+    for claims_order, block_order in [
+        ([claim_full, claim_short, claim_stone], blocks_ab),
+        ([claim_short, claim_full, claim_stone], blocks_ba),
+    ]:
+        rendered = evidence_mod.render_report(
+            block_order, claims_order, papers=papers, sources=records
+        )
+        assert f"[{gurnett_short}](" not in rendered
+        assert rendered.count(f"[{gurnett_full}](<{gurnett_url}>)") == 3
+        assert f"[{stone_mid}](" not in rendered
+        assert rendered.count(f"[{stone_full}](<{stone_asset}>)") == 2
+        assert "doi:10.1126/science.1236408" in rendered
+

@@ -591,6 +591,10 @@ def _paper_keys(work: Mapping[str, Any]) -> list[str]:
 _TITLE_WORDS = 3
 
 
+def _title_words(title: str) -> list[str]:
+    return re.sub(r"[^\w]+", " ", unicodedata.normalize("NFKC", title).casefold()).split()
+
+
 def _title_key(title: str) -> str:
     """A work's full title, case and punctuation folded; ``""`` when too short to name one.
 
@@ -599,7 +603,7 @@ def _title_key(title: str) -> str:
     """
     if not _is_usable_title(title):
         return ""
-    words = re.sub(r"[^\w]+", " ", unicodedata.normalize("NFKC", title).casefold()).split()
+    words = _title_words(title)
     return "title:" + " ".join(words) if len(words) >= _TITLE_WORDS else ""
 
 
@@ -638,7 +642,7 @@ def paper_for(
     if not papers:
         return None
     found = _DOI.search(url)
-    if found and (paper := papers.get("doi:" + found.group(0).lower().rstrip(".)"))):
+    if found and (paper := papers.get("doi:" + found.group(0).lower().rstrip(".)/"))):
         return paper
     found = _ARXIV.search(url)
     if found and (paper := papers.get("arxiv:" + found.group(1).lower())):
@@ -649,23 +653,142 @@ def paper_for(
     return papers.get(key) if key else None
 
 
+def _is_truncated_of(shorter: str, longer: str) -> bool:
+    """True when ``shorter`` is a contiguous multi-word fragment of ``longer``."""
+    sw = _title_words(shorter)
+    if len(sw) < _TITLE_WORDS:
+        return False
+    lw = _title_words(longer)
+    if len(lw) <= len(sw):
+        return False
+    return any(lw[idx : idx + len(sw)] == sw for idx in range(len(lw) - len(sw) + 1))
+
+
+def _best_source_title(titles: list[str]) -> str:
+    """Select one deterministic, order-independent supported title from usable candidates."""
+    usable = sorted({" ".join(title.split()) for title in titles if _is_usable_title(title)})
+    if not usable:
+        return ""
+    if len(usable) == 1:
+        return usable[0]
+    within = [title for title in usable if len(title) <= TITLE_CHARS]
+    pool = within or usable
+    complete = [
+        title
+        for title in pool
+        if not any(other != title and _is_truncated_of(title, other) for other in pool)
+    ]
+    ranked = complete or pool
+    return max(ranked, key=lambda title: (len(_title_words(title)), len(title), title))
+
+
+def _select_citation_label(
+    urls: list[str], titles: list[str], papers: Mapping[str, dict[str, Any]]
+) -> tuple[str, dict[str, Any] | None]:
+    """Resolve one consistent link label and matched bibliography for a cited source."""
+    paper: dict[str, Any] | None = None
+    usable = sorted({" ".join(title.split()) for title in titles if _is_usable_title(title)})
+    for url in sorted(set(urls)):
+        if found := paper_for(url, papers, ""):
+            paper = found
+            break
+    if paper is None:
+        for title in sorted(usable, key=lambda t: (-len(_title_words(t)), -len(t), t)):
+            if found := paper_for("", papers, title):
+                paper = found
+                break
+    paper_title = " ".join(str(paper.get("title") or "").split()) if paper is not None else ""
+    if _is_usable_title(paper_title):
+        return paper_title, paper
+    if best := _best_source_title(usable):
+        return best, paper
+    return "Source", paper
+
+
 def _citation_label(
     url: str, title: str, papers: Mapping[str, dict[str, Any]]
 ) -> tuple[str, dict[str, Any] | None]:
     """Consistent link label and matched bibliography for inline citations and References."""
-    paper = paper_for(url, papers, title)
-    paper_title = " ".join(str(paper.get("title") or "").split()) if paper is not None else ""
-    source_title = " ".join(title.split())
-    if _is_usable_title(paper_title):
-        return paper_title, paper
-    if _is_usable_title(source_title):
-        return source_title, paper
-    return "Source", paper
+    return _select_citation_label([url], [title], papers)
 
 
-def _reference(url: str, title: str, papers: Mapping[str, dict[str, Any]]) -> str:
-    """One References entry: the cited link, with the work's bibliography when known."""
-    label, paper = _citation_label(url, title, papers)
+def _resolved_citations(
+    claims: list[VerifiedClaim],
+    papers: Mapping[str, dict[str, Any]],
+    sources: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict[str, tuple[str, dict[str, Any] | None]]:
+    """Resolve one order-independent ``(label, paper)`` per cited source across all evidence."""
+    parent: dict[tuple[str, str], tuple[str, str]] = {}
+
+    def find(node: tuple[str, str]) -> tuple[str, str]:
+        root = parent.setdefault(node, node)
+        while parent[root] != root:
+            root = parent[root]
+        while parent[node] != root:
+            nxt = parent[node]
+            parent[node] = root
+            node = nxt
+        return root
+
+    def union(a: tuple[str, str], b: tuple[str, str]) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    url_entries: list[tuple[tuple[str, str], str]] = []
+    title_entries: list[tuple[tuple[str, str], str]] = []
+    url_keys: set[str] = set()
+
+    for claim in claims:
+        for edge in claim.evidence:
+            uk = url_key(edge.source_url)
+            u_node = ("url", uk)
+            find(u_node)
+            url_keys.add(uk)
+            url_entries.append((u_node, edge.source_url))
+            if edge.source_title:
+                title_entries.append((u_node, edge.source_title))
+            if edge.source_id:
+                union(u_node, ("source", edge.source_id))
+
+    for record in (sources or {}).values():
+        nodes: list[tuple[str, str]] = []
+        for field in ("source_url", "requested_url"):
+            raw_url = str(record.get(field) or "")
+            if raw_url.startswith(("https://", "http://")):
+                uk = url_key(raw_url)
+                u_node = ("url", uk)
+                find(u_node)
+                url_keys.add(uk)
+                url_entries.append((u_node, raw_url))
+                nodes.append(u_node)
+        sid = str(record.get("source_id") or "")
+        if sid:
+            s_node = ("source", sid)
+            find(s_node)
+            nodes.append(s_node)
+        for node in nodes[1:]:
+            union(nodes[0], node)
+        raw_title = str(record.get("source_title") or "")
+        if nodes and raw_title:
+            title_entries.append((nodes[0], raw_title))
+
+    group_urls: dict[tuple[str, str], list[str]] = {}
+    group_titles: dict[tuple[str, str], list[str]] = {}
+    for node, raw_url in url_entries:
+        group_urls.setdefault(find(node), []).append(raw_url)
+    for node, raw_title in title_entries:
+        group_titles.setdefault(find(node), []).append(raw_title)
+
+    by_root = {
+        root: _select_citation_label(urls, group_titles.get(root, []), papers)
+        for root, urls in group_urls.items()
+    }
+    return {uk: by_root[find(("url", uk))] for uk in url_keys}
+
+
+def _format_reference(url: str, label: str, paper: dict[str, Any] | None) -> str:
+    """Format one References entry from a resolved label and optional bibliography."""
     link = lambda text: f"[{_markdown_label(text)}](<{url.replace('>', '%3E')}>)"  # noqa: E731
     if paper is None:
         return f"- {link(_short_title(label))}"
@@ -684,11 +807,18 @@ def _reference(url: str, title: str, papers: Mapping[str, dict[str, Any]]) -> st
     return entry
 
 
+def _reference(url: str, title: str, papers: Mapping[str, dict[str, Any]]) -> str:
+    """One References entry: the cited link, with the work's bibliography when known."""
+    label, paper = _citation_label(url, title, papers)
+    return _format_reference(url, label, paper)
+
+
 def render_report(
     blocks: list[ReportBlock],
     claims: list[VerifiedClaim],
     papers: Mapping[str, dict[str, Any]] | None = None,
     unknown: list[str] | None = None,
+    sources: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> str:
     """Render the writer's map with canonical source citations and references.
 
@@ -698,6 +828,7 @@ def render_report(
     """
     known = {claim.claim_id: claim for claim in claims}
     paper_map = papers or {}
+    resolved = _resolved_citations(claims, paper_map, sources)
     parts = []
     used: dict[str, str] = {}
     for block in blocks:
@@ -719,23 +850,26 @@ def render_report(
         if citations:
             links = []
             for url, title in citations.items():
-                label, _ = _citation_label(url, title, paper_map)
+                label, _ = resolved.get(url_key(url)) or _citation_label(url, title, paper_map)
                 safe_title = _markdown_label(_short_title(label))
                 links.append(f"[{safe_title}](<{url.replace('>', '%3E')}>)")
             text += ("\n\n" if "\n" in text else " ") + " ".join(links)
-            used.update(citations)
+            for url, title in citations.items():
+                used.setdefault(url, title)
         parts.append(text)
     if used:
-        parts.append(
-            "## References\n\n"
-            + "\n".join(_reference(url, title, paper_map) for url, title in used.items())
-        )
+        entries = []
+        for url, title in used.items():
+            label, paper = resolved.get(url_key(url)) or _citation_label(url, title, paper_map)
+            entries.append(_format_reference(url, label, paper))
+        parts.append("## References\n\n" + "\n".join(entries))
     return "\n\n".join(parts)
 
 
 #: Characters of a fetched page's title shown in a citation; the full title stays in
 #: the source record. Some pages put a whole funding or citation note in their title.
 TITLE_CHARS = 120
+_H1 = re.compile(r"^#(?!#)\s+(.+?)(?:\s+#+)?$")
 _PAGE_RANGE = re.compile(
     r"^(?:"
     r"(?:(?:vol\.?|no\.?|iss\.?)\s*\d+[\s,:;-]*)*"
@@ -753,28 +887,44 @@ def _is_usable_title(title: str) -> bool:
 
 
 def _leading_heading(content: str) -> str:
-    """Leading top-level Markdown heading from ``content``, when usable as a title."""
+    """Leading top-level Markdown heading from ``content``, joining wrapped ``# `` lines."""
+    lines = content.splitlines()
     seen = 0
-    for line in content.splitlines():
+    for idx, line in enumerate(lines):
         stripped = line.strip()
         if not stripped:
             continue
         seen += 1
-        if match := re.match(r"^#(?!#)\s+(.+?)(?:\s+#+)?$", stripped):
-            heading = " ".join(match.group(1).split())
-            if _is_usable_title(heading):
-                return heading
+        if match := _H1.match(stripped):
+            first = " ".join(match.group(1).split())
+            if _is_usable_title(first):
+                parts = [first]
+                for nxt in lines[idx + 1 :]:
+                    nxt_stripped = nxt.strip()
+                    if not nxt_stripped:
+                        break
+                    nxt_match = _H1.match(nxt_stripped)
+                    if not nxt_match:
+                        break
+                    part = " ".join(nxt_match.group(1).split())
+                    if not _is_usable_title(part):
+                        break
+                    parts.append(part)
+                return " ".join(parts)
         if seen >= 10:
             break
     return ""
 
 
 def _source_title(raw_title: str, content: str) -> str:
-    """Keep a usable fetched title; prefer the document's leading heading for empty or pagination labels."""
+    """Keep a usable fetched title; prefer the document's leading heading when empty, pagination, or truncated."""
     cleaned = " ".join(raw_title.split())
-    if _is_usable_title(cleaned):
-        return cleaned
-    return _leading_heading(content) or cleaned
+    heading = _leading_heading(content)
+    if not _is_usable_title(cleaned):
+        return heading or cleaned
+    if heading and len(heading) <= TITLE_CHARS and _is_truncated_of(cleaned, heading):
+        return heading
+    return cleaned
 
 
 def _short_title(title: str) -> str:
