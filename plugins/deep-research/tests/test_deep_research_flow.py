@@ -1773,3 +1773,93 @@ def test_consistent_source_titles_across_blocks_wrapped_headings_and_redirects()
         assert rendered.count(f"[{stone_full}](<{stone_asset}>)") == 2
         assert "doi:10.1126/science.1236408" in rendered
 
+    # Rolling /latest redirecting to distinct /paper-a and /paper-b must not cross-contaminate.
+    latest_url = "https://example.org/latest"
+    paper_a_url = "https://example.org/paper-a"
+    paper_b_url = "https://example.org/paper-b"
+    rolling_records = evidence_mod.source_records(
+        [
+            fetch_row(
+                "latest_a",
+                paper_a_url,
+                "Solar Wind Density Measurements from Paper A",
+                "Solar wind density measurements from Paper A.",
+                requested_url=latest_url,
+            ),
+            fetch_row(
+                "latest_b",
+                paper_b_url,
+                "Interstellar Magnetic Field Measurements from Paper B",
+                "Interstellar magnetic field measurements from Paper B.",
+                requested_url=latest_url,
+            ),
+        ],
+        {"task_1"},
+    )
+    claim_a = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Paper A measured solar wind density.",
+            "evidence": [
+                {
+                    "task_handle": "latest_a",
+                    "source_url": paper_a_url,
+                    "source_title": "Solar Wind Density Measurements from Paper A",
+                    "quote": "Solar wind density measurements from Paper A.",
+                    "supports": "States Paper A measurement.",
+                }
+            ],
+        }
+    )
+    claim_b = flow_module.VerifiedClaim.model_validate(
+        {
+            "claim": "Paper B measured the interstellar magnetic field.",
+            "evidence": [
+                {
+                    "task_handle": "latest_b",
+                    "source_url": paper_b_url,
+                    "source_title": "Interstellar Magnetic Field Measurements from Paper B",
+                    "quote": "Interstellar magnetic field measurements from Paper B.",
+                    "supports": "States Paper B measurement.",
+                }
+            ],
+        }
+    )
+    rolling_papers = {
+        "url:" + evidence_mod.url_key(paper_a_url): {
+            "title": "Solar Wind Density Measurements from Paper A",
+            "authors": ["A. Author"],
+            "year": 2024,
+            "ids": {"doi": "10.1000/paper-a"},
+        },
+        "url:" + evidence_mod.url_key(paper_b_url): {
+            "title": "Interstellar Magnetic Field Measurements from Paper B",
+            "authors": ["B. Author"],
+            "year": 2025,
+            "ids": {"doi": "10.1000/paper-b"},
+        },
+    }
+    block_a = evidence_mod.ReportBlock(
+        kind="source_fact", text="Paper A measured solar wind density.", claim_ids=[claim_a.claim_id]
+    )
+    block_b = evidence_mod.ReportBlock(
+        kind="source_fact",
+        text="Paper B measured the interstellar magnetic field.",
+        claim_ids=[claim_b.claim_id],
+    )
+    for c_order, b_order in [
+        ([claim_a, claim_b], [block_a, block_b]),
+        ([claim_b, claim_a], [block_b, block_a]),
+    ]:
+        out = evidence_mod.render_report(
+            b_order, c_order, papers=rolling_papers, sources=rolling_records
+        )
+        assert out.count(f"[Solar Wind Density Measurements from Paper A](<{paper_a_url}>)") == 2
+        assert (
+            out.count(
+                f"[Interstellar Magnetic Field Measurements from Paper B](<{paper_b_url}>)"
+            )
+            == 2
+        )
+        assert "doi:10.1000/paper-a" in out
+        assert "doi:10.1000/paper-b" in out
+

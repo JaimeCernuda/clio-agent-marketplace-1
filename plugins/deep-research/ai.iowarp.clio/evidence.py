@@ -683,7 +683,10 @@ def _best_source_title(titles: list[str]) -> str:
 
 
 def _select_citation_label(
-    urls: list[str], titles: list[str], papers: Mapping[str, dict[str, Any]]
+    urls: list[str],
+    titles: list[str],
+    papers: Mapping[str, dict[str, Any]],
+    fallback_urls: list[str] | None = None,
 ) -> tuple[str, dict[str, Any] | None]:
     """Resolve one consistent link label and matched bibliography for a cited source."""
     paper: dict[str, Any] | None = None
@@ -692,6 +695,11 @@ def _select_citation_label(
         if found := paper_for(url, papers, ""):
             paper = found
             break
+    if paper is None and fallback_urls:
+        for url in sorted(set(fallback_urls)):
+            if found := paper_for(url, papers, ""):
+                paper = found
+                break
     if paper is None:
         for title in sorted(usable, key=lambda t: (-len(_title_words(t)), -len(t), t)):
             if found := paper_for("", papers, title):
@@ -717,74 +725,75 @@ def _resolved_citations(
     papers: Mapping[str, dict[str, Any]],
     sources: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, tuple[str, dict[str, Any] | None]]:
-    """Resolve one order-independent ``(label, paper)`` per cited source across all evidence."""
-    parent: dict[tuple[str, str], tuple[str, str]] = {}
+    """Resolve one order-independent ``(label, paper)`` per cited resource without transitive merging."""
+    by_final: dict[str, list[Mapping[str, Any]]] = {}
+    requested_targets: dict[str, set[str]] = {}
+    by_source_id: dict[str, Mapping[str, Any]] = {}
+    source_map = sources or {}
 
-    def find(node: tuple[str, str]) -> tuple[str, str]:
-        root = parent.setdefault(node, node)
-        while parent[root] != root:
-            root = parent[root]
-        while parent[node] != root:
-            nxt = parent[node]
-            parent[node] = root
-            node = nxt
-        return root
+    for record in source_map.values():
+        final_url = str(record.get("source_url") or "")
+        if final_url.startswith(("https://", "http://")):
+            final_key = url_key(final_url)
+            by_final.setdefault(final_key, []).append(record)
+            req_url = str(record.get("requested_url") or "")
+            if req_url.startswith(("https://", "http://")):
+                requested_targets.setdefault(url_key(req_url), set()).add(final_key)
+        sid = str(record.get("source_id") or "")
+        if sid:
+            by_source_id.setdefault(sid, record)
 
-    def union(a: tuple[str, str], b: tuple[str, str]) -> None:
-        ra, rb = find(a), find(b)
-        if ra != rb:
-            parent[rb] = ra
-
-    url_entries: list[tuple[tuple[str, str], str]] = []
-    title_entries: list[tuple[tuple[str, str], str]] = []
-    url_keys: set[str] = set()
+    cited_urls: dict[str, list[str]] = {}
+    cited_titles: dict[str, list[str]] = {}
+    bound_records: dict[str, list[Mapping[str, Any]]] = {}
 
     for claim in claims:
         for edge in claim.evidence:
             uk = url_key(edge.source_url)
-            u_node = ("url", uk)
-            find(u_node)
-            url_keys.add(uk)
-            url_entries.append((u_node, edge.source_url))
+            cited_urls.setdefault(uk, []).append(edge.source_url)
             if edge.source_title:
-                title_entries.append((u_node, edge.source_title))
-            if edge.source_id:
-                union(u_node, ("source", edge.source_id))
+                cited_titles.setdefault(uk, []).append(edge.source_title)
+            record = source_map.get(edge.task_handle) or (
+                by_source_id.get(edge.source_id) if edge.source_id else None
+            )
+            if record is not None:
+                bound_records.setdefault(uk, []).append(record)
 
-    for record in (sources or {}).values():
-        nodes: list[tuple[str, str]] = []
-        for field in ("source_url", "requested_url"):
-            raw_url = str(record.get(field) or "")
-            if raw_url.startswith(("https://", "http://")):
-                uk = url_key(raw_url)
-                u_node = ("url", uk)
-                find(u_node)
-                url_keys.add(uk)
-                url_entries.append((u_node, raw_url))
-                nodes.append(u_node)
-        sid = str(record.get("source_id") or "")
-        if sid:
-            s_node = ("source", sid)
-            find(s_node)
-            nodes.append(s_node)
-        for node in nodes[1:]:
-            union(nodes[0], node)
-        raw_title = str(record.get("source_title") or "")
-        if nodes and raw_title:
-            title_entries.append((nodes[0], raw_title))
+    resolved: dict[str, tuple[str, dict[str, Any] | None]] = {}
+    for uk, urls in cited_urls.items():
+        primary_urls = list(urls)
+        fallback_urls: list[str] = []
+        titles = list(cited_titles.get(uk, []))
 
-    group_urls: dict[tuple[str, str], list[str]] = {}
-    group_titles: dict[tuple[str, str], list[str]] = {}
-    for node, raw_url in url_entries:
-        group_urls.setdefault(find(node), []).append(raw_url)
-    for node, raw_title in title_entries:
-        group_titles.setdefault(find(node), []).append(raw_title)
+        matched_records: list[Mapping[str, Any]] = list(by_final.get(uk, []))
+        if not matched_records:
+            targets = requested_targets.get(uk, set())
+            if len(targets) == 1:
+                only_final = next(iter(targets))
+                matched_records.extend(by_final.get(only_final, []))
+            elif not targets:
+                matched_records.extend(bound_records.get(uk, []))
 
-    by_root = {
-        root: _select_citation_label(urls, group_titles.get(root, []), papers)
-        for root, urls in group_urls.items()
-    }
-    return {uk: by_root[find(("url", uk))] for uk in url_keys}
+        for record in matched_records:
+            final_url = str(record.get("source_url") or "")
+            req_url = str(record.get("requested_url") or "")
+            raw_title = str(record.get("source_title") or "")
+            if raw_title:
+                titles.append(raw_title)
+            if final_url.startswith(("https://", "http://")):
+                if url_key(final_url) == uk:
+                    primary_urls.append(final_url)
+                else:
+                    fallback_urls.append(final_url)
+            if (
+                req_url.startswith(("https://", "http://"))
+                and url_key(req_url) != uk
+                and len(requested_targets.get(url_key(req_url), set())) == 1
+            ):
+                fallback_urls.append(req_url)
+
+        resolved[uk] = _select_citation_label(primary_urls, titles, papers, fallback_urls)
+    return resolved
 
 
 def _format_reference(url: str, label: str, paper: dict[str, Any] | None) -> str:
