@@ -55,28 +55,36 @@ def test_peer_install_trust_coexistence_and_removal(
     assert manager.find_subagent_declaration(role) is None
 
 
-def test_native_adapter_availability_and_launch_plan(peers, tmp_path, monkeypatch):
-    from clio_agent.gact.external_agents.acp import load_launcher
-    from clio_agent.gact.external_agents.types import coerce_launch_plan
-
+@pytest.fixture
+def claude_peer(peers, monkeypatch):
     store, manager = peers
     store.install(str(PLUGINS / "coding-claude"), name="coding-claude")
     store.trust("coding-claude")
     binaries = {}
     monkeypatch.setattr(shutil, "which", binaries.get)
-    availability = manager.check_availability_sync
-    assert availability("claude-code").reason == "claude_cli_not_found"
-    binaries["claude"] = str(tmp_path / "claude")
-    assert availability("claude-code").reason == "claude_adapter_not_found"
-    binaries["claude-code-acp"] = str(tmp_path / "legacy")
-    assert availability("claude-code").details["binary"] == binaries["claude-code-acp"]
-    assert not manager.delegable_external_subagents(allowed_plugins={"delegation"})
-    roles = manager.delegable_external_subagents(allowed_plugins={"coding-claude"})
-    assert [role["id"] for role in roles] == ["claude-code"]
+    return manager, binaries
 
-    binaries["claude-agent-acp"] = str(tmp_path / "preferred")
+
+def test_native_adapter_availability_and_launch_plan(
+    claude_peer, tmp_path, monkeypatch
+):
+    from clio_agent.gact.external_agents.acp import load_launcher
+    from clio_agent.gact.external_agents.types import (
+        coerce_availability,
+        coerce_launch_plan,
+    )
+
+    manager, binaries = claude_peer
     launcher = load_launcher(manager.discover_declarations()["claude-code"])
     assert launcher is not None
+    binaries["claude"] = str(tmp_path / "claude")
+    binaries["claude-code-acp"] = str(tmp_path / "legacy")
+    discovered = coerce_availability(launcher.check_availability())
+    assert discovered.available
+    assert discovered.details["binary"] == binaries["claude-code-acp"]
+    assert discovered.details["requires_host_fence"] is True
+
+    binaries["claude-agent-acp"] = str(tmp_path / "preferred")
     for name in (
         "ANTHROPIC_API_KEY",
         "CLAUDE_CODE_OAUTH_TOKEN",
@@ -98,3 +106,34 @@ def test_native_adapter_availability_and_launch_plan(peers, tmp_path, monkeypatc
     assert plan.metadata["inherit_env"] is False
     assert plan.metadata["ask_mode"] == "default"
     assert plan.agent_cwd == plan.cwd == str(tmp_path / "checkout")
+
+
+def test_claude_delegation_requires_live_host_fence(claude_peer, tmp_path, monkeypatch):
+    from clio_agent.gact import sandbox_setup
+    from clio_agent.runtime import sandbox
+
+    manager, binaries = claude_peer
+    monkeypatch.setattr(sandbox_setup, "setup_in_progress", lambda: False)
+    monkeypatch.setattr(sandbox, "current_state", lambda: None)
+    availability = manager.check_availability_sync
+    assert availability("claude-code").reason == "claude_cli_not_found"
+    binaries["claude"] = str(tmp_path / "claude")
+    assert availability("claude-code").reason == "claude_adapter_not_found"
+    binaries["claude-agent-acp"] = str(tmp_path / "preferred")
+    refused = availability("claude-code")
+    assert not refused.available
+    assert refused.reason == sandbox.REASON_NOT_INSTALLED
+    assert not manager.delegable_external_subagents(allowed_plugins={"coding-claude"})
+
+    fence = sandbox.SandboxResult(
+        mechanism=sandbox.MECHANISM_LANDLOCK,
+        active=True,
+        reason=sandbox.REASON_FENCE_ACTIVE,
+    )
+    monkeypatch.setattr(sandbox, "current_state", lambda: fence)
+    ready = availability("claude-code")
+    assert ready.available
+    assert ready.details["binary"] == binaries["claude-agent-acp"]
+    assert not manager.delegable_external_subagents(allowed_plugins={"delegation"})
+    roles = manager.delegable_external_subagents(allowed_plugins={"coding-claude"})
+    assert [role["id"] for role in roles] == ["claude-code"]
