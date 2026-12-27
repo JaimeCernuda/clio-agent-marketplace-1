@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "coding",
+  "version": "0.1.0",
+  "description": "Work in an isolated Git checkout with the installed clio-coder from the Code view or delegate to coder using CLIO's sign-in and model catalog.",
+  "author": {
+    "name": "IoWarp Team"
+  },
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "coding",
+    "acp",
+    "clio-coder",
+    "fx",
+    "git"
+  ],
+  "extensions": {
+    "ai.iowarp.clio": {
+      "title": "Coding Agent (clio-coder)",
+      "platforms": [
+        "linux",
+        "darwin",
+        "windows"
+      ]
+    }
+  }
+}

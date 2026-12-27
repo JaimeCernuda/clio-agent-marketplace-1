@@ -6,7 +6,7 @@ the driver's tools and nothing else, with the driver's efficient loop in its pro
 its first step, so a task costs a few model steps on a fast model.
 """
 
-from clio_agent.sdk import Prefers, PromptFile, Subagent
+from clio import Prefers, PromptFile, Subagent
 
 cua_operator = Subagent(
     "cua-operator",
