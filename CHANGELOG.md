@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- barebone 1.1.0: carries no plugins (`without = ["core", "memory", "guide", "builder"]`) in place of `bare = True`, which CLIO removed. Its system prompt is now its role; it was none. For an agent whose model sees only the conversation, subclass it with `role = ""`. Needs a CLIO whose agents may drop `core`: raise `min_clio_version` to that release before this is published.
+
 ## [0.12.2] - 2026-12-22
 
 ### Changed

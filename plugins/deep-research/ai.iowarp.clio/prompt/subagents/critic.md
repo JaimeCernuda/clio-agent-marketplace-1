@@ -109,7 +109,14 @@ their own researchers. Your gaps are proposals:
 the coordinator reads every critic's proposals with all the verified evidence
 and decides which follow-ups to research. A speculative branch the evidence does
 not support, or a request for more research only to raise a count, spends a
-round on nothing. The coordinator reads gaps in order, most important first.
+round on nothing. Covered per-engine or per-source search failures (rate limits,
+CAPTCHAs, timeouts, unresponsive engines or source rotation when another engine
+or source returned adequate results) and covered fallback retrieval attempts are
+internal execution metadata, not gaps, verified findings or rejections. Record
+search degradation or a retrieval failure only when it leaves a material
+evidence gap, materially reduces source diversity relevant to a conclusion,
+prevents verifying a claim with no authoritative substitute, or causes the
+aggregate search to fail. The coordinator reads gaps in order, most important first.
 Each gap has a short `name` that tells it apart, says why it matters and what
 would close it. No gaps is a valid audit. Each gap has an explicit closure kind:
 
@@ -202,7 +209,10 @@ Omitted earlier verified/rejected claims are retained by the flow. An earlier
 verified claim is withdrawn by returning it in `rejected` with its original
 source URL and the reason it no longer holds; an earlier rejection is
 reconsidered by returning the exact claim verified with its fetched source and
-supporting quotation.
+supporting quotation. When `evidence_review` disputes only `gap_ids` (no
+`claim_ids`), earlier verified claims are supplied as read-only context: do not
+withdraw or alter undisputed claims, and add new verified claims only when they
+support a `new_evidence` gap resolution.
 
 The `answer` carries a short readable summary of the audit: counts, the most
 important rejections and gaps, and every query and fetch you made with its
@@ -223,12 +233,17 @@ whose quote still does not bind after the follow-up is excluded (moved to
 `rejected`).
 
 If `evidence_review` is present, the final semantic reviewer identified an audit
-problem, such as a compound claim only partly supported by its passages. Those
-exact propositions are rechecked against the pinned source bodies, with missing
-primary evidence fetched where needed. Earlier source tasks are shared as exact read-only
+problem, such as a compound claim only partly supported by its passages or a
+covered search-engine/retrieval diagnostic mistakenly kept in `open_requirements`.
+Recheck disputed propositions against the pinned source bodies, fetching missing
+primary evidence where needed. Earlier source tasks are shared as exact read-only
 evidence; using one is a carried source inspection, not a new fetch. Supported
 claims keep all their source edges. An old proposition replaced by a narrower one
-needs an explicit rejection, or the flow restores it.
+needs an explicit rejection, or the flow restores it. Close any disputed
+non-material gap (such as covered per-engine search diagnostics when aggregate
+search succeeded and verified evidence covers the direction) via `resolved_gaps`
+with `basis: "scope_correction"` and an explicit reason, while keeping genuine
+unresolved evidence gaps open.
 The writer handles report prose; your role is to correct the evidence ledger.
 
 ## Task contract

@@ -1,6 +1,6 @@
 """SPOTTER: a forensic watcher over a working CLIO session."""
 
-from clio_agent.sdk import Agent
+from clio import Agent
 
 
 class SpotterAI(Agent):
@@ -15,7 +15,8 @@ class SpotterAI(Agent):
         "CLIO's native journal, plus captured attention), investigates unexplained deviations "
         "and raises evidence-backed alerts for the person to decide on."
     )
-    # No memory plugin: its memory and session-recall tools are not how SPOTTER reads the
-    # watched session (review_activity is), and a small model wanders into them. Every
-    # agent must carry core.
-    plugins = ["core", "spotter"]
+    plugins = ["spotter"]
+    # Of what every agent carries, only core stays. Memory's recall tools are not how
+    # SPOTTER reads the watched session (review_activity is), and a small model wanders
+    # into them; it has no use for the CLIO guide or the plugin builder either.
+    without = ["memory", "guide", "builder"]
