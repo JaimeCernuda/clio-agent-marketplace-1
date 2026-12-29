@@ -5,6 +5,7 @@
 ### Changed
 
 - barebone 1.1.0: carries no plugins (`without = ["core", "memory", "guide", "builder"]`) in place of `bare = True`, which CLIO removed. Its system prompt is now its role; it was none. For an agent whose model sees only the conversation, subclass it with `role = ""`. Needs a CLIO whose agents may drop `core`: raise `min_clio_version` to that release before this is published.
+- coding, coding-claude: the peers write `workspace_mode = PeerWorkspace.worktree`, a name of the `clio` package, in place of the text. What they do is unchanged. CLIO 0.9.7.8 does not have the name: raise `min_clio_version` to the release that does before this is published.
 
 ## [0.12.2] - 2026-12-22
 

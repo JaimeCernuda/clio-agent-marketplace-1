@@ -1,6 +1,6 @@
 """Opt-in native Claude Code peer, independent of CLIO's model providers."""
 
-from clio import AcpExternalAgent
+from clio import AcpExternalAgent, PeerWorkspace
 
 
 class ClaudeCodeAgent(AcpExternalAgent):
@@ -11,5 +11,5 @@ class ClaudeCodeAgent(AcpExternalAgent):
         "in an isolated Git worktree using its own sign-in and approval prompts."
     )
     launcher = {"module": "launchers/claude.py", "attr": "ClaudeLauncher"}
-    workspace_mode = "worktree"
+    workspace_mode = PeerWorkspace.worktree
     subagent = "claude-code"

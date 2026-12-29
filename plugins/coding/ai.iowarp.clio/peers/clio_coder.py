@@ -1,6 +1,6 @@
 """The Code view and the optional coder role use the same installed peer."""
 
-from clio import AcpExternalAgent, CodeReport, CodeTask
+from clio import AcpExternalAgent, CodeReport, CodeTask, PeerWorkspace
 
 
 class ClioCoder(AcpExternalAgent):
@@ -15,7 +15,7 @@ class ClioCoder(AcpExternalAgent):
     launcher = {"module": "clio_coder.launcher", "attr": "CoderLauncher"}
     profile = "clio-coder"
     mcp_bridge = True
-    workspace_mode = "worktree"
+    workspace_mode = PeerWorkspace.worktree
     surfaces = ("code",)
     subagent = "coder"
     task_type = CodeTask
